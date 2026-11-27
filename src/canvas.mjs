@@ -70,7 +70,8 @@ export function setSpeed(r) {
   rate = r;
 }
 
-// Jump the animation back to the start (empty canvas).
+// Jump the animation back to clock 0. An instant path is complete, and any
+// other path with clock >= start shows its start cap.
 export function resetClock() {
   clock = 0;
 }
@@ -80,7 +81,7 @@ function frame(ts) {
   const dt = Math.min((ts - lastTs) / 1000, 0.1);
   lastTs = ts;
   // The clock runs forward, each path drawing in over its window and then
-  // staying; there is no loop back to an empty canvas. It is bounded at both
+  // staying; there is no loop back to clock 0. It is bounded at both
   // ends: reverse rewinds only as far as the start (0), and forward stops the
   // instant the last path has fully drawn (endClock), so time never runs on past
   // a finished drawing.

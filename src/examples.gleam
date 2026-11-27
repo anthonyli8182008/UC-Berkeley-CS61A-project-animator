@@ -10,7 +10,13 @@ pub const all = [
 
 fn fan(n: Int, start: Point) -> List(Path) {
   case n > 0 {
-    True -> [Path(Line(start, Point(n * 10, 200)), 0, 30, 3), ..fan(n - 1, start)]
+    True -> {
+      let finish = case n == 30 {
+        True -> 0
+        False -> 30
+      }
+      [Path(Line(start, Point(n * 10, 200)), 0, finish, 3), ..fan(n - 1, start)]
+    }
     False -> []
   }
 }

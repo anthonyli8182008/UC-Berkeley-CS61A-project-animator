@@ -33,7 +33,8 @@ pub fn set_drawing(paths: List(RenderPath)) -> Nil
 @external(javascript, "./canvas.mjs", "setSpeed")
 pub fn set_speed(rate: Float) -> Nil
 
-/// Jump the animation back to its start, where the canvas is empty.
+/// Jump the animation back to clock 0. An instant path is complete, and any
+/// other path with clock >= start shows its start cap.
 @external(javascript, "./canvas.mjs", "resetClock")
 pub fn reset_clock() -> Nil
 

@@ -4,7 +4,7 @@ import { List$Empty$const as $List$Empty$const, prepend as listPrepend } from ".
 export const all = /* @__PURE__ */ listPrepend(
   [
     "fan",
-    "fn draw(shape_slider: Int) -> List(Path) {\n  fan(30, Point(-200, -200))\n}\n\nfn fan(n: Int, start: Point) -> List(Path) {\n  case n > 0 {\n    True -> [Path(Line(start, Point(n * 10, 200)), 0, 30, 3), ..fan(n - 1, start)]\n    False -> []\n  }\n}\n",
+    "fn draw(shape_slider: Int) -> List(Path) {\n  fan(30, Point(-200, -200))\n}\n\nfn fan(n: Int, start: Point) -> List(Path) {\n  case n > 0 {\n    True -> {\n      let finish = case n == 30 {\n        True -> 0\n        False -> 30\n      }\n      [Path(Line(start, Point(n * 10, 200)), 0, finish, 3), ..fan(n - 1, start)]\n    }\n    False -> []\n  }\n}\n",
   ],
   listPrepend(
     [
