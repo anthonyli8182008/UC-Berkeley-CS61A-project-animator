@@ -37,7 +37,7 @@ If WebGL2 is missing, a wireframe is those same edges with `z` dropped, stroked 
 
 - `sphere`. One wireframe ball at the origin, radius 150. The pen traces it over four seconds. The shape slider raises `detail`, from 16 meridians up to the cap of 48.
 - `box`. One wireframe box at the origin, wider than it is deep. The pen traces its twelve edges over 2.4 seconds. The shape slider raises its size.
-- `beacon`. A plinth, a door, four corner balls, a shaft, a gallery and a balcony, a lamp, and a roof of four triangles, each one a wireframe. The shape slider raises the shaft, and the lamp and the roof rise with it. The parts are traced in sequence over about three and a half seconds, then the clock holds.
+- `beacon`. A lighthouse: rocks, a stepped base and an oil house, an arched door, corner finials, a tapered octagonal shaft with windows and a ladder, a gallery and railing, a watch room, a glazed lantern and lens, an ogee dome and finial, and rays. The shape slider raises the shaft, and the gallery, lantern, dome, and rays rise with it. The parts are traced in sequence over three and a half seconds, then the clock holds.
 
 A saved library is not cleared. A stored drawing keeps its source, and the drawing that was open stays open. A built-in name that is not already in the library is appended, so these three can be opened without replacing anyone's source. That append is not written back until the library is saved for some other reason.
 
