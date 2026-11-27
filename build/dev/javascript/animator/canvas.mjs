@@ -24,6 +24,10 @@ const TENTHS_PER_SECOND = 10;
 // How many frames (about 10 seconds' worth) to wait for the canvas to appear
 // before reporting that it hasn't.
 const MAX_FRAMES_WITHOUT_CANVAS = 600;
+// Device-pixel ceiling for the bitmap. The buffer is the CSS size times
+// min(devicePixelRatio, 2), then scaled down uniformly so it stays inside this.
+const MAX_BITMAP_WIDTH = 3840;
+const MAX_BITMAP_HEIGHT = 2160;
 
 // Replace the drawing being animated. `pathList` is the List(RenderPath) built
 // by render.gleam; each path's points are packed into a flat Float64Array so
@@ -91,16 +95,57 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 
-// Match the backing store to the element's CSS size (× device pixel ratio) so
-// the drawing stays crisp; only touched when the size actually changes.
+// The element and the pixel ratio the bitmap was last fitted to. The attributes
+// are rewritten only when one of those changes, not on every frame.
+let sizedFor = null;
+let sizedCssW = -1;
+let sizedCssH = -1;
+let sizedRatio = NaN;
+
+// Match the backing store to the element's CSS size times min(devicePixelRatio, 2).
+// If either side would pass 3840×2160, scale that device-pixel size down
+// uniformly so the width stays at most 3840 and the height at most 2160.
 function ensureSize() {
-  const dpr = window.devicePixelRatio || 1;
-  const w = Math.round(canvas.clientWidth * dpr);
-  const h = Math.round(canvas.clientHeight * dpr);
+  const cssW = canvas.clientWidth;
+  const cssH = canvas.clientHeight;
+  const ratio = window.devicePixelRatio || 1;
+  if (
+    canvas === sizedFor &&
+    cssW === sizedCssW &&
+    cssH === sizedCssH &&
+    ratio === sizedRatio
+  ) {
+    return;
+  }
+  sizedFor = canvas;
+  sizedCssW = cssW;
+  sizedCssH = cssH;
+  sizedRatio = ratio;
+  const [w, h] = bitmapPixels(cssW, cssH, ratio);
   if (w > 0 && h > 0 && (canvas.width !== w || canvas.height !== h)) {
     canvas.width = w;
     canvas.height = h;
   }
+}
+
+function bitmapPixels(cssW, cssH, pixelRatio) {
+  const ratio = Math.min(pixelRatio > 0 ? pixelRatio : 1, 2);
+  let w = cssW * ratio;
+  let h = cssH * ratio;
+  if (w > MAX_BITMAP_WIDTH || h > MAX_BITMAP_HEIGHT) {
+    const scale = Math.min(MAX_BITMAP_WIDTH / w, MAX_BITMAP_HEIGHT / h);
+    w *= scale;
+    h *= scale;
+  }
+  w = Math.round(w);
+  h = Math.round(h);
+  // Rounding can land one pixel past the ceiling. Scale again and floor.
+  if (w > MAX_BITMAP_WIDTH || h > MAX_BITMAP_HEIGHT) {
+    const scale = Math.min(MAX_BITMAP_WIDTH / w, MAX_BITMAP_HEIGHT / h);
+    w = Math.floor(w * scale);
+    h = Math.floor(h * scale);
+  }
+  return [w, h];
 }
 
 // Find the page's canvas, which Lustre can add to the page after the first drawing
@@ -127,6 +172,9 @@ function render() {
   const w = canvas.width;
   const h = canvas.height;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // Leave the buffer transparent. The canvas element's CSS background is
+  // #240d00, the same ground as the page, so the square matches the room
+  // before the first stroke and anywhere a stroke has not covered.
   ctx.clearRect(0, 0, w, h);
   // Draw functions work in a 0..1000 world centred on the origin: scale it to
   // fill the canvas and translate (0, 0) to the middle, so positive coordinates
@@ -163,25 +211,38 @@ function clamp(x, lo, hi) {
   return x < lo ? lo : x > hi ? hi : x;
 }
 
-// Stroke the first `u` fraction of a path's polyline, interpolating the final
-// partial segment so the curve reveals smoothly rather than a vertex at a time.
+// Draw the revealed fraction `u` of a path. At 0, only the start cap: a stroke
+// of one point does not show a round cap, so fill a disc the thickness wide.
+// Between 0 and 1, stroke the prefix, including the partial last segment.
+// At 1, stroke the whole path with its round caps.
 function drawUpToU(p, u) {
   const pts = p.pts;
   const count = pts.length / 2;
   if (count < 2) return;
-  const segs = count - 1;
-  const f = u * segs;
-  const k = Math.min(segs, Math.floor(f));
+  if (u === 0) {
+    ctx.beginPath();
+    ctx.fillStyle = p.color;
+    ctx.arc(pts[0], pts[1], p.thickness / 2, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
   ctx.beginPath();
   ctx.moveTo(pts[0], pts[1]);
-  for (let i = 1; i <= k; i++) ctx.lineTo(pts[2 * i], pts[2 * i + 1]);
-  const frac = f - k;
-  if (k < segs && frac > 0) {
-    const ax = pts[2 * k];
-    const ay = pts[2 * k + 1];
-    const bx = pts[2 * k + 2];
-    const by = pts[2 * k + 3];
-    ctx.lineTo(ax + (bx - ax) * frac, ay + (by - ay) * frac);
+  if (u >= 1) {
+    for (let i = 1; i < count; i++) ctx.lineTo(pts[2 * i], pts[2 * i + 1]);
+  } else {
+    const segs = count - 1;
+    const f = u * segs;
+    const k = Math.min(segs, Math.floor(f));
+    for (let i = 1; i <= k; i++) ctx.lineTo(pts[2 * i], pts[2 * i + 1]);
+    const frac = f - k;
+    if (k < segs && frac > 0) {
+      const ax = pts[2 * k];
+      const ay = pts[2 * k + 1];
+      const bx = pts[2 * k + 2];
+      const by = pts[2 * k + 3];
+      ctx.lineTo(ax + (bx - ax) * frac, ay + (by - ay) * frac);
+    }
   }
   ctx.lineWidth = p.thickness;
   ctx.strokeStyle = p.color;
