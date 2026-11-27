@@ -11,9 +11,13 @@
 
 import math
 import os
+import sys
 
 import bpy
 import mathutils
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from inks import painted
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PREVIEW = os.path.join(ROOT, "preview")
@@ -790,9 +794,8 @@ def export_box(obj, space, start, end, thick, bottom, height0, bbox):
     note_box(center, size, space, bottom, height0, bbox)
     point = point_expr(center, space, bottom, height0)
     sx, sy, sz = size
-    return (
-        f"Path(Box({point}, Point3({sx}, {sy}, {sz})), {start}, {end}, {thick}),"
-    )
+    shape = f"Box({point}, Point3({sx}, {sy}, {sz}))"
+    return f"Path({painted(shape, obj.name)}, {start}, {end}, {thick}),"
 
 
 def export_sphere(obj, space, start, end, thick, bottom, height0, bbox):
@@ -804,7 +807,8 @@ def export_sphere(obj, space, start, end, thick, bottom, height0, bbox):
     center = coded_center(center[0], center[1], center[2], space, bottom, height0)
     note_sphere(center, radius, space, bottom, height0, bbox)
     point = point_expr(center, space, bottom, height0)
-    return f"Path(Sphere({point}, {radius}, {detail}), {start}, {end}, {thick}),"
+    shape = f"Sphere({point}, {radius}, {detail})"
+    return f"Path({painted(shape, obj.name)}, {start}, {end}, {thick}),"
 
 
 def export_mesh(obj, space, start, end, thick, bottom, height0, bbox):
@@ -839,8 +843,11 @@ def export_mesh(obj, space, start, end, thick, bottom, height0, bbox):
             continue
         for point in points:
             note_coded_point(point, space, bottom, height0, bbox)
+        shape = "Triangle(" + ", ".join(
+            point_expr(p, space, bottom, height0) for p in points
+        ) + ")"
         lines.append(
-            f"Path(Triangle({', '.join(point_expr(p, space, bottom, height0) for p in points)}), {start}, {end}, {thick}),"
+            f"Path({painted(shape, obj.name)}, {start}, {end}, {thick}),"
         )
     return lines
 

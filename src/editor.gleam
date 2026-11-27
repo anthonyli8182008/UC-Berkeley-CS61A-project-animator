@@ -112,6 +112,10 @@ fn solids() -> List(RefEntry) {
       "Triangle(a: Point3, b: Point3, c: Point3)",
       "the three edges of a triangle, drawn from point to point",
     ),
+    RefEntry(
+      "Paint(shape, red: Int, green: Int, blue: Int, glow: Int)",
+      "that shape in a chosen color. red, green, and blue run from 0 to 255. glow is the halo: 0 is none, 100 is the ordinary halo, and a higher number is hotter, up to 400. A shape that is not painted stays the lamp",
+    ),
   ]
 }
 

@@ -38,12 +38,13 @@ same change that makes it stale, not left for a later pass.
   allowed. Changing how evaluation works is not.
 - Do not change the fields of `Point`, `Line`, or `Path`. Gradescope's tests draw with
   them, so adding a field to any of them can cost points, including in Phase 1. Add a
-  new `Shape` variant instead. To control the color of a line, add a
-  `ColorLine(start, end, color)` variant to `Shape` in `src/shape.gleam` and to
-  `constructors` in `src/evaluator.gleam`, rather than adding a `color` field to `Line`.
-  A new variant also has to be accepted wherever a shape is turned into a drawing and
-  painted, or it never appears. That means `src/drawing.gleam` and `src/render.gleam`
-  together with the two files above. It does not mean editing `eval` or `apply`.
+  new `Shape` variant instead. Color and glow are `Paint(shape, red, green, blue, glow)`
+  on the shape: three integers from 0 to 255, and a glow where 100 is the ordinary halo.
+  That variant is in `Shape` in `src/shape.gleam` and in `constructors` in
+  `src/evaluator.gleam`. It also has to be accepted wherever a shape is turned into a
+  drawing and painted, or it never appears. That means `src/drawing.gleam` and
+  `src/render.gleam` together with the two files above. It does not mean editing `eval`
+  or `apply`, and it does not mean adding a field to `Line` or `Path`.
 
 ## Behavior that has to keep working
 

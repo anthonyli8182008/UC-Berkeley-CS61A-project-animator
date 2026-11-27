@@ -21,6 +21,9 @@ pub type Shape {
   Sphere(center: Vec3, radius: Float, detail: Int)
   Box(center: Vec3, size: Vec3)
   Triangle(a: Vec3, b: Vec3, c: Vec3)
+  // The wrapped shape, in a chosen color. red, green, and blue are 0 to 255.
+  // glow is a percent of the ordinary halo: 100 matches an unpainted path.
+  Paint(shape: Shape, red: Int, green: Int, blue: Int, glow: Int)
 }
 
 pub type Path {

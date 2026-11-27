@@ -10,8 +10,8 @@ import gleam/list
 import gleam/result
 import limits
 import shape.{
-  type Path, type Point, type Shape, type Vec3, Box, Line, Path, Point, Sphere,
-  Triangle, Vec3,
+  type Path, type Point, type Shape, type Vec3, Box, Line, Paint, Path, Point,
+  Sphere, Triangle, Vec3,
 }
 
 /// Call the program's draw function on shape_slider, returning its list of
@@ -85,6 +85,17 @@ fn to_shape(v: Value) -> Result(Shape, EvalError) {
     }
     VData("Triangle", _) ->
       Error(BadDrawing("a Triangle needs three Point3 corners"))
+    VData(
+      "Paint",
+      [shape, VInt(red), VInt(green), VInt(blue), VInt(glow)],
+    ) -> {
+      use inner <- result.try(to_shape(shape))
+      Ok(Paint(inner, red, green, blue, glow))
+    }
+    VData("Paint", _) ->
+      Error(BadDrawing(
+        "Paint needs a shape, red, green, and blue from 0 to 255, and a glow",
+      ))
     _ -> Error(BadDrawing("a Path's shape must be a recognized shape"))
   }
 }

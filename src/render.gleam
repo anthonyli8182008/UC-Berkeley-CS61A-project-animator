@@ -6,8 +6,12 @@
 //// so the renderer's clock needs no shape knowledge. Thickness is the width
 //// of the stroke, for a line and for a wireframe.
 
+import gleam/int
 import gleam/list
-import shape.{type Path, type Point, type Vec3, Box, Line, Sphere, Triangle}
+import gleam/string
+import shape.{
+  type Path, type Point, type Shape, type Vec3, Box, Line, Paint, Sphere, Triangle,
+}
 
 /// One path as canvas.mjs draws a line: the polyline, stroke colour and width,
 /// and the start and end times (in tenths of a second) of the reveal.
@@ -18,6 +22,7 @@ pub type RenderPath {
     color: String,
     start: Float,
     end: Float,
+    glow: Float,
   )
 }
 
@@ -33,6 +38,7 @@ pub type RenderSolid {
     start: Float,
     end: Float,
     thickness: Float,
+    glow: Float,
   )
   SolidBox(
     center: Vec3,
@@ -41,6 +47,7 @@ pub type RenderSolid {
     start: Float,
     end: Float,
     thickness: Float,
+    glow: Float,
   )
   SolidTriangle(
     a: Vec3,
@@ -50,6 +57,7 @@ pub type RenderSolid {
     start: Float,
     end: Float,
     thickness: Float,
+    glow: Float,
   )
 }
 
@@ -91,31 +99,88 @@ pub fn scene(paths: List(Path), color: String) -> Scene {
 }
 
 fn line_of(path: Path, color: String) -> Result(RenderPath, Nil) {
-  case path.shape {
+  let #(ink, glow) = ink_of(path.shape, color)
+  case geometry(path.shape) {
     Line(a, b) ->
-      Ok(RenderPath([a, b], path.thickness, color, path.start, path.end))
+      Ok(RenderPath([a, b], path.thickness, ink, path.start, path.end, glow))
     Sphere(_, _, _) -> Error(Nil)
     Box(_, _) -> Error(Nil)
     Triangle(_, _, _) -> Error(Nil)
+    Paint(_, _, _, _, _) -> Error(Nil)
   }
 }
 
 fn solid_of(path: Path, color: String) -> Result(RenderSolid, Nil) {
-  case path.shape {
+  let #(ink, glow) = ink_of(path.shape, color)
+  case geometry(path.shape) {
     Line(_, _) -> Error(Nil)
     Sphere(center, radius, detail) ->
       Ok(SolidSphere(
         center,
         radius,
         detail,
-        color,
+        ink,
         path.start,
         path.end,
         path.thickness,
+        glow,
       ))
     Box(center, size) ->
-      Ok(SolidBox(center, size, color, path.start, path.end, path.thickness))
+      Ok(SolidBox(
+        center,
+        size,
+        ink,
+        path.start,
+        path.end,
+        path.thickness,
+        glow,
+      ))
     Triangle(a, b, c) ->
-      Ok(SolidTriangle(a, b, c, color, path.start, path.end, path.thickness))
+      Ok(SolidTriangle(
+        a,
+        b,
+        c,
+        ink,
+        path.start,
+        path.end,
+        path.thickness,
+        glow,
+      ))
+    Paint(_, _, _, _, _) -> Error(Nil)
+  }
+}
+
+// The outer Paint is the one that shows. An unpainted shape keeps the lamp.
+fn ink_of(shape: Shape, fallback: String) -> #(String, Float) {
+  case shape {
+    Paint(_, red, green, blue, glow) -> #(
+      rgb_hex(red, green, blue),
+      glow_amount(glow),
+    )
+    _ -> #(fallback, 1.0)
+  }
+}
+
+fn geometry(shape: Shape) -> Shape {
+  case shape {
+    Paint(inner, _, _, _, _) -> geometry(inner)
+    other -> other
+  }
+}
+
+// 100 is the ordinary halo. 0 leaves the stroke out of it. 400 is the hottest.
+fn glow_amount(amount: Int) -> Float {
+  int.to_float(int.clamp(amount, 0, 400)) /. 100.0
+}
+
+fn rgb_hex(red: Int, green: Int, blue: Int) -> String {
+  "#" <> byte_hex(red) <> byte_hex(green) <> byte_hex(blue)
+}
+
+fn byte_hex(n: Int) -> String {
+  let hex = int.to_base16(int.clamp(n, 0, 255))
+  case string.length(hex) {
+    1 -> "0" <> hex
+    _ -> hex
   }
 }

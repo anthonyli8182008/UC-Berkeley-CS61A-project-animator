@@ -36,6 +36,8 @@ pub const constructors: List(Constructor) = [
   #("Sphere", ["center", "radius", "detail"]),
   #("Box", ["center", "size"]),
   #("Triangle", ["a", "b", "c"]),
+  // Color and glow live on the shape, so Path, Line, and Point keep their fields.
+  #("Paint", ["shape", "red", "green", "blue", "glow"]),
 ]
 
 /// The name-to-value bindings of a local frame (an immutable Gleam Dict).

@@ -6,7 +6,7 @@ Read on 27 November 2026, and revised the same day. The sheet, the clock, and th
 
 ### Takeaway
 
-Draw the edges, and do not fill a face. Each edge is the sheet's existing stroke: the lamp color, the path's thickness, the fringe, and the halo. Over the path's start and end, the pen walks those edges in order, from one vertex to the next, the way a line walks from its start point to its end point. The shape does not scale up from its center.
+Draw the edges, and do not fill a face. Each edge is the sheet's existing stroke: the path's thickness, the fringe, and the halo. An unpainted edge is the lamp color. `Paint` can give an edge its own color and its own glow; that does not fill a face. Over the path's start and end, the pen walks those edges in order, from one vertex to the next, the way a line walks from its start point to its end point. The shape does not scale up from its center.
 
 ### What was set aside
 

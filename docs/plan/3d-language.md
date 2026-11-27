@@ -6,12 +6,13 @@ This plan adds wireframe shapes to the language. It does not replace `docs/plan/
 
 `draw` still returns `List(Path)`. A path is still a shape, a start time, an end time, and a thickness. Thickness is the width of the stroke, for a line and for a wireframe.
 
-Four constructors are added, and nothing else:
+Five constructors are added:
 
 - `Point3(x, y, z)`. The same 1000-unit box as `Point`. `y` grows downward. `z = 0` is the sheet. Positive `z` comes toward the camera in its opening pose. `x`, `y`, and `z` are integers in those units.
 - `Sphere(center, radius, detail)`. The edges of a wireframe ball. `center` is a `Point3`. `radius` is an integer length. A negative radius is the same ball as the positive one. `detail` is the number of meridians, from 4 to 48, and the steps from pole to pole are half of that, rounded. Leaving `detail` out, or passing 0, chooses the count from the radius, about one edge every 28 units, so a small ball stays open and a large one is not a handful of lines. `Sphere(center, radius)` is that choice.
 - `Box(center, size)`. The twelve edges of an axis-aligned box. `center` is its middle. `size` is its width, height, and depth as a `Point3`. The sign of a component is ignored, because a size is a length.
 - `Triangle(a, b, c)`. The three edges joining three `Point3` corners.
+- `Paint(shape, red, green, blue, glow)`. That shape, in a chosen color, with its own share of the halo. `red`, `green`, and `blue` are integers from 0 to 255, and a number outside that range is clamped. `glow` is a percent of the ordinary halo: 0 leaves the stroke out of the bloom, 100 is the halo an unpainted path already has, and a higher number is hotter, clamped at 400. The language has no strings, so a color is these three numbers. The outer `Paint` is the one that shows. A shape that is not painted stays the lamp `#ff8300` with glow 100. `Paint` wraps a `Line` the same way it wraps a wireframe, so `Path` does not gain a color field.
 
 A `Line` still takes two `Point` values. A `Point` still has no `z`. Putting a `Point3` where a `Point` belongs, or the reverse, is a drawing error.
 
@@ -25,11 +26,11 @@ The shape slider is still the integer passed to `draw`. It does not, by itself, 
 
 The viewport is the one the sheet already turns. A program point `(x, y, z)` is the world point `(x, -y, z)`, the same flip the ribbons use for `y`. The projection, the opening pose, and the pointer map are unchanged.
 
-Each edge is a stroke of the path's thickness, in the lamp color `#ff8300`, with the same fringe and the same halo as a line. No face is filled. The strokes are drawn into the sheet's ink, so a drawing that contains only lines never enters the wireframe pass and its picture is unchanged. There is no second hue and no shaded body.
+Each edge is a stroke of the path's thickness, with the same fringe as a line. An unpainted edge is the lamp color `#ff8300` and the ordinary halo. A `Paint` gives that edge its own color and its own glow. No face is filled. The strokes are drawn into the sheet's ink, so a drawing that contains only lines never enters the wireframe pass and its picture is unchanged. A drawing that never calls `Paint` has no second hue. There is no shaded body.
 
 A sphere's edges are its meridians, from the up pole to the down pole, one meridian after another, and then its rings. A box's edges run around one face, then the four edges that join the faces, then the opposite face. A triangle's edges run from the first corner to the second, to the third, and back to the first.
 
-If WebGL2 is missing, a wireframe is those same edges with `z` dropped, stroked in the 2D loop, in the same order, with no perspective and no halo. The line loop in that fallback is unchanged.
+If WebGL2 is missing, a wireframe is those same edges with `z` dropped, stroked in the 2D loop, in the same order and in the path's color, with no perspective and no halo. The line loop in that fallback is unchanged.
 
 ## The examples
 
@@ -37,7 +38,7 @@ If WebGL2 is missing, a wireframe is those same edges with `z` dropped, stroked 
 
 - `sphere`. One wireframe ball at the origin, radius 150. The pen traces it over four seconds. The shape slider raises `detail`, from 16 meridians up to the cap of 48.
 - `box`. One wireframe box at the origin, wider than it is deep. The pen traces its twelve edges over 2.4 seconds. The shape slider raises its size.
-- `beacon`. A lighthouse: rocks, a stepped base and an oil house, an arched door, corner finials, a tapered octagonal shaft with windows and a ladder, a gallery and railing, a watch room, a glazed lantern and lens, an ogee dome and finial, and rays. The shape slider raises the shaft, and the gallery, lantern, dome, and rays rise with it. The parts are traced in sequence over three and a half seconds, then the clock holds.
+- `beacon`. A lighthouse: rocks, a stepped base and an oil house, an arched door, corner finials, a tapered octagonal shaft with windows and a ladder, a gallery and railing, a watch room, a glazed lantern and lens, an ogee dome and finial, and rays. The stone is a deep amber with a quiet halo. The windows, the lens, the lamp, and the rays are hotter, and the lamp is the brightest stroke. The shape slider raises the shaft, and the gallery, lantern, dome, and rays rise with it. The parts are traced in sequence over three and a half seconds, then the clock holds.
 
 A saved library is not cleared. A stored drawing keeps its source, and the drawing that was open stays open. A built-in name that is not already in the library is appended, so these three can be opened without replacing anyone's source. That append is not written back until the library is saved for some other reason.
 

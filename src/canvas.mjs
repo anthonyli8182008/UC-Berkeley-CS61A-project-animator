@@ -80,6 +80,9 @@ function decodeHex(hex) {
 
 const LAMP = decodeHex("#ff8300");
 const CLEAR_LINEAR = decodeHex("#240d00");
+// A painted drawing shoulders against white, so a chosen color is not pulled
+// back onto the sodium lamp. An unpainted drawing still shoulders against LAMP.
+const WHITE = [1, 1, 1];
 
 // Five tenths of a second, in clock units. The window is fixed by the plan.
 const HEAT_WINDOW = 5;
@@ -145,6 +148,7 @@ export function setDrawing(scene) {
       color: p.color,
       start: p.start,
       end: p.end,
+      glow: finiteGlow(p.glow),
     });
   }
   const wires = [];
@@ -158,13 +162,22 @@ export function setDrawing(scene) {
       color: s.color,
       start: s.start,
       end: s.end,
+      glow: finiteGlow(s.glow),
     });
   }
+  let customInk = false;
+  for (const p of paths) if (inkIsCustom(p.color, p.glow)) customInk = true;
+  for (const w of wires) if (inkIsCustom(w.color, w.glow)) customInk = true;
   // Keep the current clock across drawing swaps: dragging the shape slider on an
   // already-finished drawing shows the new shape complete, rather than restarting.
   // `endClock` is the moment the last path finishes drawing, past which the frame
   // loop holds time still (see frame).
-  drawing = { paths, wires, endClock: drawingEndClock(paths, wires) };
+  drawing = {
+    paths,
+    wires,
+    endClock: drawingEndClock(paths, wires),
+    customInk,
+  };
   // A new drawing is the signal to try the bloom again after a slow machine dropped it.
   bloomSuspended = false;
   slowFrames = 0;
@@ -188,6 +201,19 @@ function drawingEndClock(paths, wires) {
   for (const p of paths) consider(p);
   for (const w of wires) consider(w);
   return end;
+}
+
+// 100 in the draw language arrives as 1. A missing glow is the ordinary halo.
+function finiteGlow(glow) {
+  return typeof glow === "number" && Number.isFinite(glow) ? glow : 1;
+}
+
+// The fan and every other unpainted drawing stay on the lamp shoulder.
+function inkIsCustom(color, glow) {
+  if (Math.abs(glow - 1) > 1e-3) return true;
+  if (typeof color !== "string") return false;
+  const h = (color.charAt(0) === "#" ? color.slice(1) : color).toLowerCase();
+  return h !== "ff8300";
 }
 
 export function setSpeed(r) {
@@ -446,6 +472,7 @@ in float aHalf;
 in vec3 aColor;
 in float aHeat0;
 in float aHeat1;
+in float aGlow;
 
 flat out vec2 fA;
 flat out vec2 fB;
@@ -454,6 +481,7 @@ flat out vec3 fColor;
 flat out vec2 fN;
 flat out float fHeat0;
 flat out float fHeat1;
+flat out float fGlow;
 
 void main() {
   float end = aCorner.x;
@@ -473,6 +501,7 @@ void main() {
   fN = N;
   fHeat0 = aHeat0;
   fHeat1 = aHeat1;
+  fGlow = aGlow;
 
   vec4 clipCorner = uViewProj * vec4(corner, 0.0, 1.0);
   vec4 clipCenter = uViewProj * vec4(center, 0.0, 1.0);
@@ -526,6 +555,7 @@ uniform float uFringePx;
 uniform float uHeat;
 uniform vec3 uLamp;
 uniform float uEncode;
+uniform float uGlowPass;
 
 flat in vec2 fA;
 flat in vec2 fB;
@@ -534,6 +564,7 @@ flat in vec3 fColor;
 flat in vec2 fN;
 flat in float fHeat0;
 flat in float fHeat1;
+flat in float fGlow;
 
 out vec4 fragColor;
 
@@ -620,6 +651,7 @@ void main() {
   }
   float heat = mix(fHeat0, fHeat1, param);
   vec3 lit = fColor + vec3(uHeat) * heat;
+  if (uGlowPass > 0.5) lit *= fGlow;
   float a = cov * alpha;
   if (uEncode > 0.5) {
     vec3 shown = encodeSrgb(shoulder(lit));
@@ -641,12 +673,13 @@ let program = null;
 let vao = null;
 let cornerBuffer = null;
 let instanceBuffer = null;
-const STRIDE = 10;
+const STRIDE = 11;
 let instanceData = new Float32Array(256 * STRIDE);
 let instanceCount = 0;
 const uniforms = {};
 
 let strokeTarget = null;
+let glowTarget = null;
 let bloomA = null;
 let bloomB = null;
 let blackTex = null;
@@ -667,7 +700,7 @@ let wireBuffer = null;
 let wireReady = false;
 const wireUniforms = {};
 // aP0 (3), aP1 (3), half, color (3), heat0, heat1.
-const WIRE_STRIDE = 12;
+const WIRE_STRIDE = 13;
 let wireData = new Float32Array(256 * WIRE_STRIDE);
 let wireCount = 0;
 // Program-space edge floats packed for every wireframe. Past this, the rest
@@ -698,6 +731,7 @@ function onContextLost(event) {
   wireReady = false;
   // The context is gone, so the GPU objects are not deleted here.
   strokeTarget = null;
+  glowTarget = null;
   bloomA = null;
   bloomB = null;
   blackTex = null;
@@ -811,10 +845,11 @@ function createGlResources() {
   pointAttrib("aColor", 3, 20, stride);
   pointAttrib("aHeat0", 1, 32, stride);
   pointAttrib("aHeat1", 1, 36, stride);
+  pointAttrib("aGlow", 1, 40, stride);
   gl.bindVertexArray(null);
   for (const name of [
     "uViewProj", "uViewport", "uCamPos", "uCamRight", "uCamUp", "uCamBack",
-    "uTanHalfFovY", "uFringePx", "uHeat", "uLamp", "uEncode",
+    "uTanHalfFovY", "uFringePx", "uHeat", "uLamp", "uEncode", "uGlowPass",
   ]) {
     uniforms[name] = gl.getUniformLocation(program, name);
   }
@@ -894,20 +929,27 @@ function renderSheet() {
   const { right, up, back } = basis(camPos, camTarget);
   const tanHalf = Math.tan((FOV_Y_DEG * Math.PI) / 180 / 2);
   const fringe = reduceTransparency ? 0 : FRINGE_PX;
+  const custom = drawing != null && drawing.customInk;
+  const shoulder = custom ? WHITE : LAMP;
   const useLamp = lampReady && ensureTargets(w, h);
   if (!useLamp) {
-    drawDirect(w, h, viewProj, right, up, back, tanHalf, fringe);
+    drawDirect(w, h, viewProj, right, up, back, tanHalf, fringe, shoulder);
   } else {
-    drawRibbons(strokeTarget.fbo, w, h, viewProj, right, up, back, tanHalf, fringe);
+    drawRibbons(strokeTarget.fbo, w, h, viewProj, right, up, back, tanHalf, fringe, 0, shoulder);
     let bloomTex = null;
     if (!reduceTransparency && !bloomSuspended && bloomIterations > 0) {
-      bloomTex = blurStroke();
+      let source = strokeTarget;
+      if (custom && ensureGlowTarget(w, h)) {
+        drawRibbons(glowTarget.fbo, w, h, viewProj, right, up, back, tanHalf, fringe, 1, shoulder);
+        source = glowTarget;
+      }
+      bloomTex = blurStroke(source);
     }
-    present(bloomTex, w, h);
+    present(bloomTex, w, h, shoulder);
   }
 }
 
-function drawDirect(w, h, viewProj, right, up, back, tanHalf, fringe) {
+function drawDirect(w, h, viewProj, right, up, back, tanHalf, fringe, shoulder) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, w, h);
   gl.disable(gl.DEPTH_TEST);
@@ -917,12 +959,12 @@ function drawDirect(w, h, viewProj, right, up, back, tanHalf, fringe) {
   gl.clearColor(CLEAR[0], CLEAR[1], CLEAR[2], 1);
   gl.clear(gl.COLOR_BUFFER_BIT);
   if (instanceCount > 0) {
-    drawRibbonGeometry(viewProj, w, h, right, up, back, tanHalf, fringe, 1);
+    drawRibbonGeometry(viewProj, w, h, right, up, back, tanHalf, fringe, 1, 0, shoulder);
   }
-  drawWires(viewProj, w, h, right, back, fringe, 1);
+  drawWires(viewProj, w, h, right, back, fringe, 1, 0, shoulder);
 }
 
-function drawRibbons(fbo, w, h, viewProj, right, up, back, tanHalf, fringe) {
+function drawRibbons(fbo, w, h, viewProj, right, up, back, tanHalf, fringe, glowPass, shoulder) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
   gl.viewport(0, 0, w, h);
   gl.disable(gl.DEPTH_TEST);
@@ -933,12 +975,12 @@ function drawRibbons(fbo, w, h, viewProj, right, up, back, tanHalf, fringe) {
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
   if (instanceCount > 0) {
-    drawRibbonGeometry(viewProj, w, h, right, up, back, tanHalf, fringe, 0);
+    drawRibbonGeometry(viewProj, w, h, right, up, back, tanHalf, fringe, 0, glowPass, shoulder);
   }
-  drawWires(viewProj, w, h, right, back, fringe, 0);
+  drawWires(viewProj, w, h, right, back, fringe, 0, glowPass, shoulder);
 }
 
-function drawRibbonGeometry(viewProj, w, h, right, up, back, tanHalf, fringe, encode) {
+function drawRibbonGeometry(viewProj, w, h, right, up, back, tanHalf, fringe, encode, glowPass, shoulder) {
   gl.useProgram(program);
   gl.uniformMatrix4fv(uniforms.uViewProj, false, viewProj);
   gl.uniform2f(uniforms.uViewport, w, h);
@@ -949,8 +991,9 @@ function drawRibbonGeometry(viewProj, w, h, right, up, back, tanHalf, fringe, en
   gl.uniform1f(uniforms.uTanHalfFovY, tanHalf);
   gl.uniform1f(uniforms.uFringePx, fringe);
   gl.uniform1f(uniforms.uHeat, heatExcess);
-  gl.uniform3f(uniforms.uLamp, LAMP[0], LAMP[1], LAMP[2]);
+  gl.uniform3f(uniforms.uLamp, shoulder[0], shoulder[1], shoulder[2]);
   gl.uniform1f(uniforms.uEncode, encode);
+  gl.uniform1f(uniforms.uGlowPass, glowPass);
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, instanceBuffer);
   gl.bufferData(
@@ -987,6 +1030,7 @@ in float aHalf;
 in vec3 aColor;
 in float aHeat0;
 in float aHeat1;
+in float aGlow;
 
 flat out vec3 fA;
 flat out vec3 fB;
@@ -995,6 +1039,7 @@ flat out vec3 fColor;
 flat out vec3 fSide;
 flat out float fHeat0;
 flat out float fHeat1;
+flat out float fGlow;
 
 void main() {
   float end = aCorner.x;
@@ -1017,6 +1062,7 @@ void main() {
   fSide = side;
   fHeat0 = aHeat0;
   fHeat1 = aHeat1;
+  fGlow = aGlow;
 
   vec4 clipCorner = uViewProj * vec4(corner, 1.0);
   vec4 clipCenter = uViewProj * vec4(center, 1.0);
@@ -1062,6 +1108,7 @@ uniform float uFringePx;
 uniform float uHeat;
 uniform vec3 uLamp;
 uniform float uEncode;
+uniform float uGlowPass;
 
 flat in vec3 fA;
 flat in vec3 fB;
@@ -1070,6 +1117,7 @@ flat in vec3 fColor;
 flat in vec3 fSide;
 flat in float fHeat0;
 flat in float fHeat1;
+flat in float fGlow;
 
 out vec4 fragColor;
 
@@ -1122,6 +1170,7 @@ void main() {
   }
   float heat = mix(fHeat0, fHeat1, param);
   vec3 lit = fColor + vec3(uHeat) * heat;
+  if (uGlowPass > 0.5) lit *= fGlow;
   float a = cov * alpha;
   if (uEncode > 0.5) {
     fragColor = vec4(encodeSrgb(shoulder(lit)) * a, a);
@@ -1154,10 +1203,11 @@ function createWireResources() {
   wireAttrib("aColor", 3, 28, stride);
   wireAttrib("aHeat0", 1, 40, stride);
   wireAttrib("aHeat1", 1, 44, stride);
+  wireAttrib("aGlow", 1, 48, stride);
   gl.bindVertexArray(null);
   for (const name of [
     "uViewProj", "uViewport", "uFringePx", "uCamRight", "uCamBack",
-    "uHeat", "uLamp", "uEncode",
+    "uHeat", "uLamp", "uEncode", "uGlowPass",
   ]) {
     wireUniforms[name] = gl.getUniformLocation(wireProgram, name);
   }
@@ -1171,7 +1221,7 @@ function wireAttrib(name, size, offset, stride) {
   gl.vertexAttribDivisor(loc, 1);
 }
 
-function drawWires(viewProj, w, h, right, back, fringe, encode) {
+function drawWires(viewProj, w, h, right, back, fringe, encode, glowPass, shoulder) {
   if (!wireReady || wireCount === 0 || !gl || gl.isContextLost()) return;
   gl.useProgram(wireProgram);
   gl.uniformMatrix4fv(wireUniforms.uViewProj, false, viewProj);
@@ -1180,8 +1230,9 @@ function drawWires(viewProj, w, h, right, back, fringe, encode) {
   gl.uniform3f(wireUniforms.uCamRight, right[0], right[1], right[2]);
   gl.uniform3f(wireUniforms.uCamBack, back[0], back[1], back[2]);
   gl.uniform1f(wireUniforms.uHeat, heatExcess);
-  gl.uniform3f(wireUniforms.uLamp, LAMP[0], LAMP[1], LAMP[2]);
+  gl.uniform3f(wireUniforms.uLamp, shoulder[0], shoulder[1], shoulder[2]);
   gl.uniform1f(wireUniforms.uEncode, encode);
+  gl.uniform1f(wireUniforms.uGlowPass, glowPass);
   gl.bindVertexArray(wireVao);
   gl.bindBuffer(gl.ARRAY_BUFFER, wireBuffer);
   gl.bufferData(
@@ -1337,7 +1388,7 @@ function pushEdge(edges, a, b) {
 function dropTargets() {
   const lost = !gl || gl.isContextLost();
   if (!lost) {
-    for (const t of [strokeTarget, bloomA, bloomB]) {
+    for (const t of [strokeTarget, glowTarget, bloomA, bloomB]) {
       if (!t) continue;
       gl.deleteFramebuffer(t.fbo);
       gl.deleteTexture(t.tex);
@@ -1345,6 +1396,7 @@ function dropTargets() {
     if (blackTex) gl.deleteTexture(blackTex);
   }
   strokeTarget = null;
+  glowTarget = null;
   bloomA = null;
   bloomB = null;
   blackTex = null;
@@ -1395,6 +1447,17 @@ function ensureBlack() {
   return blackTex;
 }
 
+function ensureGlowTarget(w, h) {
+  if (glowTarget && glowTarget.w === w && glowTarget.h === h) return true;
+  if (glowTarget) {
+    gl.deleteFramebuffer(glowTarget.fbo);
+    gl.deleteTexture(glowTarget.tex);
+    glowTarget = null;
+  }
+  glowTarget = makeTarget(w, h);
+  return glowTarget != null;
+}
+
 function ensureTargets(w, h) {
   if (targetsFailed) return false;
   if (strokeTarget && targetW === w && targetH === h) return true;
@@ -1433,9 +1496,10 @@ function blit(tex, dest, texelX, texelY, offset) {
 }
 
 // Downsample to one quarter on each side, then repeat the 4-tap blur.
-// The source is this frame's stroke target, cleared to empty outside the ink.
-function blurStroke() {
-  blit(strokeTarget.tex, bloomA, 1 / strokeTarget.w, 1 / strokeTarget.h, 1);
+// An unpainted drawing blurs the stroke image. A painted drawing blurs the
+// glow image, where each stroke is weighted by its own glow.
+function blurStroke(source) {
+  blit(source.tex, bloomA, 1 / source.w, 1 / source.h, 1);
   let src = bloomA;
   let dst = bloomB;
   for (let i = 0; i < bloomIterations; i++) {
@@ -1447,7 +1511,7 @@ function blurStroke() {
   return src.tex;
 }
 
-function present(bloomTex, w, h) {
+function present(bloomTex, w, h, shoulder) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, w, h);
   gl.disable(gl.BLEND);
@@ -1460,7 +1524,7 @@ function present(bloomTex, w, h) {
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D, bloomTex || ensureBlack());
   gl.uniform1i(presentUniforms.uBloom, 1);
-  gl.uniform3f(presentUniforms.uLamp, LAMP[0], LAMP[1], LAMP[2]);
+  gl.uniform3f(presentUniforms.uLamp, shoulder[0], shoulder[1], shoulder[2]);
   gl.uniform3f(presentUniforms.uClear, CLEAR_LINEAR[0], CLEAR_LINEAR[1], CLEAR_LINEAR[2]);
   gl.uniform1f(presentUniforms.uBloomOn, bloomTex ? 1 : 0);
   gl.bindVertexArray(blitVao);
@@ -1508,7 +1572,7 @@ function appendPath(p, u) {
   const color = parseColor(p.color);
   if (u <= 0) {
     const h = pathHeat(p, 0);
-    pushSegment(pts[0], pts[1], pts[0], pts[1], half, color, h, h);
+    pushSegment(pts[0], pts[1], pts[0], pts[1], half, color, h, h, p.glow);
     return;
   }
   const xs = [pts[0]];
@@ -1542,18 +1606,18 @@ function appendPath(p, u) {
   }
   if (xs.length < 2) {
     const h = pathHeat(p, ss[0]);
-    pushSegment(xs[0], ys[0], xs[0], ys[0], half, color, h, h);
+    pushSegment(xs[0], ys[0], xs[0], ys[0], half, color, h, h, p.glow);
     return;
   }
   for (let i = 1; i < xs.length; i++) {
     pushSegment(
       xs[i - 1], ys[i - 1], xs[i], ys[i], half, color,
-      pathHeat(p, ss[i - 1]), pathHeat(p, ss[i]),
+      pathHeat(p, ss[i - 1]), pathHeat(p, ss[i]), p.glow,
     );
   }
 }
 
-function pushSegment(x0, y0, x1, y1, half, color, heat0, heat1) {
+function pushSegment(x0, y0, x1, y1, half, color, heat0, heat1, glow) {
   if (instanceCount * STRIDE + STRIDE > instanceData.length) {
     const next = new Float32Array(instanceData.length * 2);
     next.set(instanceData);
@@ -1571,6 +1635,7 @@ function pushSegment(x0, y0, x1, y1, half, color, heat0, heat1) {
   instanceData[o + 7] = color[2];
   instanceData[o + 8] = heat0;
   instanceData[o + 9] = heat1;
+  instanceData[o + 10] = glow;
   instanceCount += 1;
 }
 
@@ -1585,7 +1650,7 @@ function appendWire(w, u) {
   const color = parseColor(w.color);
   if (u <= 0) {
     const h = pathHeat(w, 0);
-    pushWire(pts[0], pts[1], pts[2], pts[0], pts[1], pts[2], half, color, h, h);
+    pushWire(pts[0], pts[1], pts[2], pts[0], pts[1], pts[2], half, color, h, h, w.glow);
     return;
   }
   const n = u >= 1 ? edges : u * edges;
@@ -1596,7 +1661,7 @@ function appendWire(w, u) {
       pts[o], pts[o + 1], pts[o + 2],
       pts[o + 3], pts[o + 4], pts[o + 5],
       half, color,
-      pathHeat(w, i / edges), pathHeat(w, (i + 1) / edges),
+      pathHeat(w, i / edges), pathHeat(w, (i + 1) / edges), w.glow,
     );
   }
   const frac = n - k;
@@ -1611,12 +1676,12 @@ function appendWire(w, u) {
       ay + (pts[o + 4] - ay) * frac,
       az + (pts[o + 5] - az) * frac,
       half, color,
-      pathHeat(w, k / edges), pathHeat(w, u),
+      pathHeat(w, k / edges), pathHeat(w, u), w.glow,
     );
   }
 }
 
-function pushWire(x0, y0, z0, x1, y1, z1, half, color, heat0, heat1) {
+function pushWire(x0, y0, z0, x1, y1, z1, half, color, heat0, heat1, glow) {
   if (wireCount * WIRE_STRIDE + WIRE_STRIDE > wireData.length) {
     const next = new Float32Array(wireData.length * 2);
     next.set(wireData);
@@ -1636,6 +1701,7 @@ function pushWire(x0, y0, z0, x1, y1, z1, half, color, heat0, heat1) {
   wireData[o + 9] = color[2];
   wireData[o + 10] = heat0;
   wireData[o + 11] = heat1;
+  wireData[o + 12] = glow;
   wireCount += 1;
 }
 
