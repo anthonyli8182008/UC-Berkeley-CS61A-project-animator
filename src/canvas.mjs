@@ -19,9 +19,17 @@
 // the antialias fringe to have fragments.
 //
 // If WebGL2 is missing, or the page is opened with ?renderer=2d, the step 3
-// 2D loop draws the same prefixes. That loop has no camera and no handmade
-// perspective. A canvas has one context mode, so WebGL2 is requested before
-// "2d" is ever tried.
+// 2D loop draws the same prefixes. That loop has no camera, no halo, and no
+// handmade perspective. A canvas has one context mode, so WebGL2 is requested
+// before "2d" is ever tried.
+//
+// The lamp is a function of the paths and the clock. Strokes are drawn in
+// linear light. A fringe of about one filter radius feathers the geometric
+// edge. Extra light falls on the part revealed in the last five tenths, and
+// is zero once the clock is at endClock. Bloom downsamples this frame's ink
+// to a quarter of each side and repeats Kawase's 4-tap blur; it is not mixed
+// with the previous frame. The shoulder compresses only the excess above
+// #ff8300, then the color is encoded back to sRGB.
 //
 // Values cross the Gleam/JS boundary directly — no JSON: a Gleam record arrives
 // as an object with named fields, and a Gleam list is iterable.
@@ -49,7 +57,46 @@ const MAX_BITMAP_WIDTH = 3840;
 const MAX_BITMAP_HEIGHT = 2160;
 
 // The sheet's clear color, the same hex as the page and the canvas CSS background.
+// Stored both as the sRGB bytes the canvas expects and as linear light for the lamp.
 const CLEAR = [0x24 / 255, 0x0d / 255, 0x00 / 255, 1];
+
+function srgbChannelToLinear(c) {
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+function decodeHex(hex) {
+  const h = hex.charAt(0) === "#" ? hex.slice(1) : hex;
+  const n = Number.parseInt(h, 16);
+  const s = [((n >>> 16) & 255) / 255, ((n >>> 8) & 255) / 255, (n & 255) / 255];
+  return s.map(srgbChannelToLinear);
+}
+
+const LAMP = decodeHex("#ff8300");
+const CLEAR_LINEAR = decodeHex("#240d00");
+
+// Five tenths of a second, in clock units. The window is fixed by the plan.
+const HEAT_WINDOW = 5;
+// One filter radius. The Gaussian past the geometric edge is exhausted by FRINGE_PX.
+const AA_PX = 1;
+const FRINGE_PX = 2.5;
+
+// Linear light added on every channel at a point revealed this instant.
+// On the opening fan this passed: the moving end encoded #ffb98b, higher
+// luminance and lower saturation than the body, which stayed #ff8300.
+// At the hold the end matched the ink.
+const heatExcess = 0.35;
+// Kawase 4-tap passes after the quarter-size downsample.
+// On the opening fan at the opening camera this passed: the field beside the
+// strokes was lifted off #240d00, the glow ran past the one-radius fringe,
+// and every corner stayed #240d00.
+const bloomIterations = 3;
+
+const SLOW_FRAME_MS = 25;
+let slowFrames = 0;
+let bloomSuspended = false;
+
+let reduceTransparency = false;
+let transparencyMedia = null;
 
 // Opening camera. Fixed, not fitted to the paths. See the plan's camera section.
 const FOV_Y_DEG = 50;
@@ -65,10 +112,6 @@ const ROTATE_SPEED = 1;
 const ZOOM_SPEED = 1;
 const PAN_SPEED = 1;
 const KEY_PAN_SPEED = 7;
-// Rougier's filter radius, in pixels. The Gaussian fringe is exhausted by ~2.5px.
-const AA_PX = 1;
-const FRINGE_PX = 2.5;
-
 const WEBGL_ATTRIBS = {
   antialias: true,
   depth: true,
@@ -99,6 +142,9 @@ export function setDrawing(pathList) {
   // `endClock` is the moment the last path finishes drawing, past which the frame
   // loop holds time still (see frame).
   drawing = { paths, endClock: drawingEndClock(paths) };
+  // A new drawing is the signal to try the bloom again after a slow machine dropped it.
+  bloomSuspended = false;
+  slowFrames = 0;
   if (!running) {
     running = true;
     lastTs = performance.now();
@@ -131,8 +177,17 @@ export function resetClock() {
 
 function frame(ts) {
   // Cap dt so a backgrounded/paused tab can't jump the clock far ahead.
-  const dt = Math.min((ts - lastTs) / 1000, 0.1);
+  // The bloom's surrender uses the raw gap, not this cap.
+  const rawMs = lastTs > 0 ? ts - lastTs : 0;
+  const dt = Math.min(rawMs / 1000, 0.1);
   lastTs = ts;
+  const visible =
+    typeof document === "undefined" || document.visibilityState === "visible";
+  if (visible && rawMs > 0) {
+    if (rawMs > SLOW_FRAME_MS) slowFrames += 1;
+    else slowFrames = 0;
+    if (slowFrames >= 3) bloomSuspended = true;
+  }
   // The clock runs forward, each path drawing in over its window and then
   // staying; there is no loop back to clock 0. It is bounded at both
   // ends: reverse rewinds only as far as the start (0), and forward stops the
@@ -174,7 +229,9 @@ function ensureSize() {
   if (w > 0 && h > 0 && (canvas.width !== w || canvas.height !== h)) {
     canvas.width = w;
     canvas.height = h;
+    return true;
   }
+  return false;
 }
 
 function bitmapPixels(cssW, cssH, pixelRatio) {
@@ -224,9 +281,12 @@ function wantsFlatFallback() {
 // WebGL2 first. A failed request leaves the mode unset, so "2d" can still run.
 // The reverse order would make the 3D context impossible for the life of the element.
 function chooseContext(el) {
+  dropTargets();
+  targetsFailed = false;
   gl = null;
   ctx = null;
   glReady = false;
+  lampReady = false;
   mode = null;
   if (!wantsFlatFallback()) {
     gl = el.getContext("webgl2", WEBGL_ATTRIBS);
@@ -246,7 +306,11 @@ function chooseContext(el) {
 
 function render() {
   if (!findCanvas()) return;
-  ensureSize();
+  // Resizing the bitmap is the other signal that brings the bloom back.
+  if (ensureSize()) {
+    bloomSuspended = false;
+    slowFrames = 0;
+  }
   if (mode === "webgl") renderSheet();
   else render2d();
 }
@@ -339,25 +403,31 @@ function drawUpToU(p, u) {
 // cap at u = 0: a disc in the sheet. A longer segment is a capsule in the
 // sheet, so a two-point path has round caps and no join, and a longer path
 // gets a round join where neighboring capsules overlap. Overlap is composited,
-// not added, so stacked caps stay the lamp color.
+// not added, so stacked caps stay the lamp color. The moving end is that same
+// cap, made hot; there is no second disc.
 
 const VERT = `#version 300 es
 precision highp float;
 
 uniform mat4 uViewProj;
 uniform vec2 uViewport;
+uniform float uFringePx;
 
 in vec2 aCorner;
 in vec2 aP0;
 in vec2 aP1;
 in float aHalf;
 in vec3 aColor;
+in float aHeat0;
+in float aHeat1;
 
 flat out vec2 fA;
 flat out vec2 fB;
 flat out float fHalf;
 flat out vec3 fColor;
 flat out vec2 fN;
+flat out float fHeat0;
+flat out float fHeat1;
 
 void main() {
   float end = aCorner.x;
@@ -375,6 +445,8 @@ void main() {
   fHalf = aHalf;
   fColor = aColor;
   fN = N;
+  fHeat0 = aHeat0;
+  fHeat1 = aHeat1;
 
   vec4 clipCorner = uViewProj * vec4(corner, 0.0, 1.0);
   vec4 clipCenter = uViewProj * vec4(center, 0.0, 1.0);
@@ -404,8 +476,9 @@ void main() {
 
   // Geometric edge, plus the fringe. Under one pixel, the quad still covers
   // half a pixel from the centerline so the footprint can be rasterized.
-  float coverAcross = max(halfPx, 0.5) + ${FRINGE_PX.toFixed(1)};
-  float coverAlong = max(alongPx, 0.5) + ${FRINGE_PX.toFixed(1)};
+  // uFringePx is 0 when the geometric fringe is omitted.
+  float coverAcross = max(halfPx, 0.5) + uFringePx;
+  float coverAlong = max(alongPx, 0.5) + uFringePx;
   vec2 extraPx = acrossDir * (side * max(coverAcross - halfPx, 0.0))
     + alongDir * max(coverAlong - alongPx, 0.0);
   clipCorner.xy += (extraPx * 2.0 / uViewport) * clipCorner.w;
@@ -423,14 +496,33 @@ uniform vec3 uCamUp;
 uniform vec3 uCamBack;
 uniform float uTanHalfFovY;
 uniform vec2 uViewport;
+uniform float uFringePx;
+uniform float uHeat;
+uniform vec3 uLamp;
+uniform float uEncode;
 
 flat in vec2 fA;
 flat in vec2 fB;
 flat in float fHalf;
 flat in vec3 fColor;
 flat in vec2 fN;
+flat in float fHeat0;
+flat in float fHeat1;
 
 out vec4 fragColor;
+
+vec3 shoulder(vec3 c) {
+  vec3 excess = max(c - uLamp, vec3(0.0));
+  vec3 base = min(c, uLamp);
+  return base + excess / (vec3(1.0) + excess);
+}
+
+vec3 encodeSrgb(vec3 c) {
+  c = clamp(c, 0.0, 1.0);
+  vec3 lo = c * 12.92;
+  vec3 hi = 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055;
+  return mix(hi, lo, lessThanEqual(c, vec3(0.0031308)));
+}
 
 void main() {
   vec2 ndc = gl_FragCoord.xy / uViewport * 2.0 - 1.0;
@@ -476,8 +568,8 @@ void main() {
     vec2 nPx = (cn.xy / cn.w * 0.5 + 0.5) * uViewport;
     vec2 ba = bPx - aPx;
     float baLen2 = dot(ba, ba);
-    float t = baLen2 > 1e-6 ? clamp(dot(gl_FragCoord.xy - aPx, ba) / baLen2, 0.0, 1.0) : 0.0;
-    distPx = length(gl_FragCoord.xy - (aPx + ba * t));
+    param = baLen2 > 1e-6 ? clamp(dot(gl_FragCoord.xy - aPx, ba) / baLen2, 0.0, 1.0) : 0.0;
+    distPx = length(gl_FragCoord.xy - (aPx + ba * param));
     halfPx = length(nPx - aPx);
   } else {
     distPx = dist / worldPerPx;
@@ -491,11 +583,24 @@ void main() {
     halfPx = 0.5;
   }
 
-  float limit = halfPx - ${AA_PX.toFixed(1)};
-  float border = distPx - limit;
-  if (border > halfPx + ${AA_PX.toFixed(1)}) discard;
-  float cov = border <= 0.0 ? 1.0 : exp(-(border * border));
-  fragColor = vec4(fColor, cov * alpha);
+  // Solid through the geometric edge. Past it, a Gaussian of one filter
+  // radius. uFringePx is the support of that tail, or 0 when the fringe is off.
+  float edge = distPx - halfPx;
+  if (edge > uFringePx) discard;
+  float cov = 1.0;
+  if (uFringePx > 0.0 && edge > 0.0) {
+    float radius = ${AA_PX.toFixed(1)};
+    cov = exp(-(edge * edge) / (radius * radius));
+  }
+  float heat = mix(fHeat0, fHeat1, param);
+  vec3 lit = fColor + vec3(uHeat) * heat;
+  float a = cov * alpha;
+  if (uEncode > 0.5) {
+    vec3 shown = encodeSrgb(shoulder(lit));
+    fragColor = vec4(shown * a, a);
+  } else {
+    fragColor = vec4(lit * a, a);
+  }
 }
 `;
 
@@ -510,9 +615,25 @@ let program = null;
 let vao = null;
 let cornerBuffer = null;
 let instanceBuffer = null;
-let instanceData = new Float32Array(256 * 8);
+const STRIDE = 10;
+let instanceData = new Float32Array(256 * STRIDE);
 let instanceCount = 0;
 const uniforms = {};
+
+let strokeTarget = null;
+let bloomA = null;
+let bloomB = null;
+let blackTex = null;
+let targetW = 0;
+let targetH = 0;
+let targetsFailed = false;
+let floatBlend = false;
+let lampReady = false;
+let blitProgram = null;
+let presentProgram = null;
+let blitVao = null;
+const blitUniforms = {};
+const presentUniforms = {};
 
 let camPos = new Float64Array([OPEN, OPEN, OPEN]);
 let camTarget = new Float64Array([0, 0, 0]);
@@ -533,6 +654,15 @@ let dollyDistance = 0;
 function onContextLost(event) {
   event.preventDefault();
   glReady = false;
+  lampReady = false;
+  // The context is gone, so the GPU objects are not deleted here.
+  strokeTarget = null;
+  bloomA = null;
+  bloomB = null;
+  blackTex = null;
+  targetW = 0;
+  targetH = 0;
+  targetsFailed = false;
 }
 
 function onContextRestored() {
@@ -540,20 +670,87 @@ function onContextRestored() {
   createGlResources();
 }
 
+const BLIT_VERT = `#version 300 es
+layout(location = 0) in vec2 aPos;
+layout(location = 1) in vec2 aUv;
+out vec2 vUv;
+void main() {
+  vUv = aUv;
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}
+`;
+
+const BLIT_FRAG = `#version 300 es
+precision highp float;
+uniform sampler2D uTex;
+uniform vec2 uTexel;
+uniform float uOffset;
+in vec2 vUv;
+out vec4 fragColor;
+void main() {
+  vec2 o = uTexel * uOffset;
+  vec4 c = texture(uTex, vUv + vec2( o.x,  o.y))
+    + texture(uTex, vUv + vec2(-o.x,  o.y))
+    + texture(uTex, vUv + vec2( o.x, -o.y))
+    + texture(uTex, vUv + vec2(-o.x, -o.y));
+  fragColor = c * 0.25;
+}
+`;
+
+// The opaque ink covers the halo, so a sample at the lamp stays #ff8300.
+// The halo is added on the field the stroke does not cover, then the shoulder
+// runs on the ink and on that halo. Coverage-scaled values are not the input:
+// a hot fringe would otherwise fall back under the lamp.
+const PRESENT_FRAG = `#version 300 es
+precision highp float;
+uniform sampler2D uStroke;
+uniform sampler2D uBloom;
+uniform vec3 uLamp;
+uniform vec3 uClear;
+uniform float uBloomOn;
+in vec2 vUv;
+out vec4 fragColor;
+
+vec3 shoulder(vec3 c) {
+  vec3 excess = max(c - uLamp, vec3(0.0));
+  vec3 base = min(c, uLamp);
+  return base + excess / (vec3(1.0) + excess);
+}
+
+vec3 encodeSrgb(vec3 c) {
+  c = clamp(c, 0.0, 1.0);
+  vec3 lo = c * 12.92;
+  vec3 hi = 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055;
+  return mix(hi, lo, lessThanEqual(c, vec3(0.0031308)));
+}
+
+void main() {
+  vec4 s = texture(uStroke, vUv);
+  vec3 bloom = texture(uBloom, vUv).rgb * uBloomOn;
+  float a = clamp(s.a, 0.0, 1.0);
+  vec3 straight = s.a > 1e-3 ? s.rgb / s.a : vec3(0.0);
+  vec3 ink = shoulder(straight);
+  vec3 halo = shoulder(bloom);
+  vec3 linear = mix(uClear, ink, a) + halo * (1.0 - a);
+  fragColor = vec4(encodeSrgb(linear), 1.0);
+}
+`;
+
+const BLIT_VERTS = new Float32Array([
+  -1, -1, 0, 0,
+  1, -1, 1, 0,
+  -1, 1, 0, 1,
+  1, -1, 1, 0,
+  1, 1, 1, 1,
+  -1, 1, 0, 1,
+]);
+
 function createGlResources() {
   glReady = false;
-  const vs = compile(gl.VERTEX_SHADER, VERT);
-  const fs = compile(gl.FRAGMENT_SHADER, FRAG);
-  if (!vs || !fs) return;
-  const next = gl.createProgram();
-  gl.attachShader(next, vs);
-  gl.attachShader(next, fs);
-  gl.linkProgram(next);
-  if (!gl.getProgramParameter(next, gl.LINK_STATUS)) {
-    console.error(gl.getProgramInfoLog(next));
-    return;
-  }
-  program = next;
+  lampReady = false;
+  const ribbon = linkProgram(VERT, FRAG);
+  if (!ribbon) return;
+  program = ribbon;
   vao = gl.createVertexArray();
   cornerBuffer = gl.createBuffer();
   instanceBuffer = gl.createBuffer();
@@ -565,18 +762,62 @@ function createGlResources() {
   gl.vertexAttribPointer(cornerLoc, 2, gl.FLOAT, false, 8, 0);
   gl.vertexAttribDivisor(cornerLoc, 0);
   gl.bindBuffer(gl.ARRAY_BUFFER, instanceBuffer);
-  const stride = 8 * 4;
+  const stride = STRIDE * 4;
   pointAttrib("aP0", 2, 0, stride);
   pointAttrib("aP1", 2, 8, stride);
   pointAttrib("aHalf", 1, 16, stride);
   pointAttrib("aColor", 3, 20, stride);
+  pointAttrib("aHeat0", 1, 32, stride);
+  pointAttrib("aHeat1", 1, 36, stride);
   gl.bindVertexArray(null);
   for (const name of [
-    "uViewProj", "uViewport", "uCamPos", "uCamRight", "uCamUp", "uCamBack", "uTanHalfFovY",
+    "uViewProj", "uViewport", "uCamPos", "uCamRight", "uCamUp", "uCamBack",
+    "uTanHalfFovY", "uFringePx", "uHeat", "uLamp", "uEncode",
   ]) {
     uniforms[name] = gl.getUniformLocation(program, name);
   }
   glReady = true;
+
+  blitProgram = linkProgram(BLIT_VERT, BLIT_FRAG);
+  presentProgram = linkProgram(BLIT_VERT, PRESENT_FRAG);
+  const floatColor = gl.getExtension("EXT_color_buffer_float");
+  floatBlend = gl.getExtension("EXT_float_blend") != null;
+  if (!blitProgram || !presentProgram || !floatColor || !floatBlend) {
+    console.error("The lamp's float target is unavailable; drawing the sheet without a halo.");
+    return;
+  }
+  for (const name of ["uTex", "uTexel", "uOffset"]) {
+    blitUniforms[name] = gl.getUniformLocation(blitProgram, name);
+  }
+  for (const name of ["uStroke", "uBloom", "uLamp", "uClear", "uBloomOn"]) {
+    presentUniforms[name] = gl.getUniformLocation(presentProgram, name);
+  }
+  blitVao = gl.createVertexArray();
+  const blitBuffer = gl.createBuffer();
+  gl.bindVertexArray(blitVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, blitBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, BLIT_VERTS, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
+  gl.bindVertexArray(null);
+  lampReady = true;
+}
+
+function linkProgram(vertSrc, fragSrc) {
+  const vs = compile(gl.VERTEX_SHADER, vertSrc);
+  const fs = compile(gl.FRAGMENT_SHADER, fragSrc);
+  if (!vs || !fs) return null;
+  const next = gl.createProgram();
+  gl.attachShader(next, vs);
+  gl.attachShader(next, fs);
+  gl.linkProgram(next);
+  if (!gl.getProgramParameter(next, gl.LINK_STATUS)) {
+    console.error(gl.getProgramInfoLog(next));
+    return null;
+  }
+  return next;
 }
 
 function compile(type, source) {
@@ -599,23 +840,59 @@ function pointAttrib(name, size, offset, stride) {
 
 function renderSheet() {
   updateCamera();
+  ensureTransparencyMedia();
   const w = canvas.width;
   const h = canvas.height;
   if (!glReady || gl.isContextLost() || w <= 0 || h <= 0) return;
+  buildSegments();
+  const proj = perspective((FOV_Y_DEG * Math.PI) / 180, w / h, NEAR, FAR);
+  const view = viewMatrix(camPos, camTarget);
+  const viewProj = multiply(proj, view);
+  const { right, up, back } = basis(camPos, camTarget);
+  const tanHalf = Math.tan((FOV_Y_DEG * Math.PI) / 180 / 2);
+  const fringe = reduceTransparency ? 0 : FRINGE_PX;
+  const useLamp = lampReady && ensureTargets(w, h);
+  if (!useLamp) {
+    drawDirect(w, h, viewProj, right, up, back, tanHalf, fringe);
+    return;
+  }
+  drawRibbons(strokeTarget.fbo, w, h, viewProj, right, up, back, tanHalf, fringe);
+  let bloomTex = null;
+  if (!reduceTransparency && !bloomSuspended && bloomIterations > 0) {
+    bloomTex = blurStroke();
+  }
+  present(bloomTex, w, h);
+}
+
+function drawDirect(w, h, viewProj, right, up, back, tanHalf, fringe) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, w, h);
   gl.disable(gl.DEPTH_TEST);
   gl.disable(gl.CULL_FACE);
   gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-  gl.clearColor(CLEAR[0], CLEAR[1], CLEAR[2], CLEAR[3]);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.clearColor(CLEAR[0], CLEAR[1], CLEAR[2], 1);
   gl.clear(gl.COLOR_BUFFER_BIT);
-  buildSegments();
+  if (instanceCount > 0) {
+    drawRibbonGeometry(viewProj, w, h, right, up, back, tanHalf, fringe, 1);
+  }
+}
+
+function drawRibbons(fbo, w, h, viewProj, right, up, back, tanHalf, fringe) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.viewport(0, 0, w, h);
+  gl.disable(gl.DEPTH_TEST);
+  gl.disable(gl.CULL_FACE);
+  gl.disable(gl.DITHER);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
   if (instanceCount === 0) return;
-  const aspect = w / h;
-  const proj = perspective((FOV_Y_DEG * Math.PI) / 180, aspect, NEAR, FAR);
-  const view = viewMatrix(camPos, camTarget);
-  const viewProj = multiply(proj, view);
-  const { right, up, back } = basis(camPos, camTarget);
+  drawRibbonGeometry(viewProj, w, h, right, up, back, tanHalf, fringe, 0);
+}
+
+function drawRibbonGeometry(viewProj, w, h, right, up, back, tanHalf, fringe, encode) {
   gl.useProgram(program);
   gl.uniformMatrix4fv(uniforms.uViewProj, false, viewProj);
   gl.uniform2f(uniforms.uViewport, w, h);
@@ -623,15 +900,153 @@ function renderSheet() {
   gl.uniform3f(uniforms.uCamRight, right[0], right[1], right[2]);
   gl.uniform3f(uniforms.uCamUp, up[0], up[1], up[2]);
   gl.uniform3f(uniforms.uCamBack, back[0], back[1], back[2]);
-  gl.uniform1f(uniforms.uTanHalfFovY, Math.tan((FOV_Y_DEG * Math.PI) / 180 / 2));
+  gl.uniform1f(uniforms.uTanHalfFovY, tanHalf);
+  gl.uniform1f(uniforms.uFringePx, fringe);
+  gl.uniform1f(uniforms.uHeat, heatExcess);
+  gl.uniform3f(uniforms.uLamp, LAMP[0], LAMP[1], LAMP[2]);
+  gl.uniform1f(uniforms.uEncode, encode);
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, instanceBuffer);
   gl.bufferData(
     gl.ARRAY_BUFFER,
-    instanceData.subarray(0, instanceCount * 8),
+    instanceData.subarray(0, instanceCount * STRIDE),
     gl.DYNAMIC_DRAW,
   );
   gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, instanceCount);
+  gl.bindVertexArray(null);
+}
+
+function dropTargets() {
+  const lost = !gl || gl.isContextLost();
+  if (!lost) {
+    for (const t of [strokeTarget, bloomA, bloomB]) {
+      if (!t) continue;
+      gl.deleteFramebuffer(t.fbo);
+      gl.deleteTexture(t.tex);
+    }
+    if (blackTex) gl.deleteTexture(blackTex);
+  }
+  strokeTarget = null;
+  bloomA = null;
+  bloomB = null;
+  blackTex = null;
+  targetW = 0;
+  targetH = 0;
+}
+
+function makeTarget(w, h) {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (status !== gl.FRAMEBUFFER_COMPLETE) {
+    gl.deleteFramebuffer(fbo);
+    gl.deleteTexture(tex);
+    return null;
+  }
+  return { tex, fbo, w, h };
+}
+
+function ensureBlack() {
+  if (blackTex) return blackTex;
+  blackTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, blackTex);
+  gl.texImage2D(
+    gl.TEXTURE_2D,
+    0,
+    gl.RGBA8,
+    1,
+    1,
+    0,
+    gl.RGBA,
+    gl.UNSIGNED_BYTE,
+    new Uint8Array([0, 0, 0, 0]),
+  );
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return blackTex;
+}
+
+function ensureTargets(w, h) {
+  if (targetsFailed) return false;
+  if (strokeTarget && targetW === w && targetH === h) return true;
+  dropTargets();
+  const qw = Math.max(1, Math.floor(w / 4));
+  const qh = Math.max(1, Math.floor(h / 4));
+  strokeTarget = makeTarget(w, h);
+  bloomA = makeTarget(qw, qh);
+  bloomB = makeTarget(qw, qh);
+  if (!strokeTarget || !bloomA || !bloomB) {
+    dropTargets();
+    targetsFailed = true;
+    console.error("The lamp's float targets could not be created; drawing the sheet without a halo.");
+    return false;
+  }
+  targetW = w;
+  targetH = h;
+  ensureBlack();
+  return true;
+}
+
+function blit(tex, dest, texelX, texelY, offset) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, dest.fbo);
+  gl.viewport(0, 0, dest.w, dest.h);
+  gl.disable(gl.BLEND);
+  gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(blitProgram);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.uniform1i(blitUniforms.uTex, 0);
+  gl.uniform2f(blitUniforms.uTexel, texelX, texelY);
+  gl.uniform1f(blitUniforms.uOffset, offset);
+  gl.bindVertexArray(blitVao);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+  gl.bindVertexArray(null);
+}
+
+// Downsample to one quarter on each side, then repeat the 4-tap blur.
+// The source is this frame's stroke target, cleared to empty outside the ink.
+function blurStroke() {
+  blit(strokeTarget.tex, bloomA, 1 / strokeTarget.w, 1 / strokeTarget.h, 1);
+  let src = bloomA;
+  let dst = bloomB;
+  for (let i = 0; i < bloomIterations; i++) {
+    blit(src.tex, dst, 1 / src.w, 1 / src.h, i + 0.5);
+    const swap = src;
+    src = dst;
+    dst = swap;
+  }
+  return src.tex;
+}
+
+function present(bloomTex, w, h) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, w, h);
+  gl.disable(gl.BLEND);
+  gl.disable(gl.DEPTH_TEST);
+  gl.disable(gl.DITHER);
+  gl.useProgram(presentProgram);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, strokeTarget.tex);
+  gl.uniform1i(presentUniforms.uStroke, 0);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, bloomTex || ensureBlack());
+  gl.uniform1i(presentUniforms.uBloom, 1);
+  gl.uniform3f(presentUniforms.uLamp, LAMP[0], LAMP[1], LAMP[2]);
+  gl.uniform3f(presentUniforms.uClear, CLEAR_LINEAR[0], CLEAR_LINEAR[1], CLEAR_LINEAR[2]);
+  gl.uniform1f(presentUniforms.uBloomOn, bloomTex ? 1 : 0);
+  gl.bindVertexArray(blitVao);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
   gl.bindVertexArray(null);
 }
 
@@ -643,6 +1058,21 @@ function buildSegments() {
   }
 }
 
+// Heat is 1 at a point revealed this instant and 0 five tenths later.
+// An instant path has no traveling nib. At endClock the whole term is 0.
+function pathHeat(p, s) {
+  if (p.end <= p.start) return 0;
+  return heatAt(p.start + s * (p.end - p.start));
+}
+
+function heatAt(reveal) {
+  if (!drawing || !(clock < drawing.endClock)) return 0;
+  const age = clock - reveal;
+  if (age <= 1e-4) return 1;
+  if (age >= HEAT_WINDOW) return 0;
+  return 1 - age / HEAT_WINDOW;
+}
+
 // The same prefix as drawUpToU. At u = 0, one point: the start cap. Between
 // 0 and 1, the prefix including the partial last segment. At 1, every point.
 function appendPath(p, u) {
@@ -652,15 +1082,18 @@ function appendPath(p, u) {
   const half = p.thickness / 2;
   const color = parseColor(p.color);
   if (u <= 0) {
-    pushSegment(pts[0], pts[1], pts[0], pts[1], half, color);
+    const h = pathHeat(p, 0);
+    pushSegment(pts[0], pts[1], pts[0], pts[1], half, color, h, h);
     return;
   }
   const xs = [pts[0]];
   const ys = [pts[1]];
+  const ss = [0];
   if (u >= 1) {
     for (let i = 1; i < count; i++) {
       xs.push(pts[2 * i]);
       ys.push(pts[2 * i + 1]);
+      ss.push(i / (count - 1));
     }
   } else {
     const segs = count - 1;
@@ -669,6 +1102,7 @@ function appendPath(p, u) {
     for (let i = 1; i <= k; i++) {
       xs.push(pts[2 * i]);
       ys.push(pts[2 * i + 1]);
+      ss.push(i / segs);
     }
     const frac = f - k;
     if (k < segs && frac > 0) {
@@ -678,24 +1112,29 @@ function appendPath(p, u) {
       const by = pts[2 * k + 3];
       xs.push(ax + (bx - ax) * frac);
       ys.push(ay + (by - ay) * frac);
+      ss.push(u);
     }
   }
   if (xs.length < 2) {
-    pushSegment(xs[0], ys[0], xs[0], ys[0], half, color);
+    const h = pathHeat(p, ss[0]);
+    pushSegment(xs[0], ys[0], xs[0], ys[0], half, color, h, h);
     return;
   }
   for (let i = 1; i < xs.length; i++) {
-    pushSegment(xs[i - 1], ys[i - 1], xs[i], ys[i], half, color);
+    pushSegment(
+      xs[i - 1], ys[i - 1], xs[i], ys[i], half, color,
+      pathHeat(p, ss[i - 1]), pathHeat(p, ss[i]),
+    );
   }
 }
 
-function pushSegment(x0, y0, x1, y1, half, color) {
-  if (instanceCount * 8 + 8 > instanceData.length) {
+function pushSegment(x0, y0, x1, y1, half, color, heat0, heat1) {
+  if (instanceCount * STRIDE + STRIDE > instanceData.length) {
     const next = new Float32Array(instanceData.length * 2);
     next.set(instanceData);
     instanceData = next;
   }
-  const o = instanceCount * 8;
+  const o = instanceCount * STRIDE;
   // Program y grows downward. World +Y is up.
   instanceData[o] = x0;
   instanceData[o + 1] = -y0;
@@ -705,17 +1144,18 @@ function pushSegment(x0, y0, x1, y1, half, color) {
   instanceData[o + 5] = color[0];
   instanceData[o + 6] = color[1];
   instanceData[o + 7] = color[2];
+  instanceData[o + 8] = heat0;
+  instanceData[o + 9] = heat1;
   instanceCount += 1;
 }
 
 function parseColor(hex) {
-  const fallback = [1, 131 / 255, 0];
-  if (typeof hex !== "string") return fallback;
+  if (typeof hex !== "string") return LAMP;
   const h = hex.charAt(0) === "#" ? hex.slice(1) : hex;
-  if (h.length !== 6) return fallback;
+  if (h.length !== 6) return LAMP;
   const n = Number.parseInt(h, 16);
-  if (!Number.isFinite(n)) return fallback;
-  return [((n >>> 16) & 255) / 255, ((n >>> 8) & 255) / 255, (n & 255) / 255];
+  if (!Number.isFinite(n)) return LAMP;
+  return decodeHex(h);
 }
 
 // ── Camera ────────────────────────────────────────────────────────────────────
@@ -820,6 +1260,16 @@ function ensureMotionMedia() {
       panOffset[1] = 0;
       panOffset[2] = 0;
     }
+  });
+  ensureTransparencyMedia();
+}
+
+function ensureTransparencyMedia() {
+  if (transparencyMedia || typeof matchMedia !== "function") return;
+  transparencyMedia = matchMedia("(prefers-reduced-transparency: reduce)");
+  reduceTransparency = transparencyMedia.matches;
+  transparencyMedia.addEventListener("change", () => {
+    reduceTransparency = transparencyMedia.matches;
   });
 }
 
