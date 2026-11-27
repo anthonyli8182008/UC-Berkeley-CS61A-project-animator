@@ -6,7 +6,8 @@ app at animator.cs61a.org.
 
 The visual work may change the program completely, within the limits below.
 A subtle restyle of the current page is not the goal. The plan for that work
-is `docs/plan/plan.md`.
+is `docs/plan/plan.md`. The 3D shapes are `docs/plan/3d-language.md`. Lines stay
+on the sheet that plan describes.
 
 If anything in this file becomes stale or wrong, update it. A rule that no
 longer matches the code, the tests, or the plan should be corrected in the
@@ -71,7 +72,9 @@ These are the product's own rules. A visual change does not get to break them.
   nothing saved, the app starts from `examples.all`.
 - The canvas world stays a 1000-unit box centered on the origin, with `y` growing
   downward. `x`, `y`, and `thickness` are in those units. `Path.start` and `Path.end`
-  are times in tenths of a second, not depth.
+  are times in tenths of a second, not depth. `Point3` adds `z` in those same units.
+  `z = 0` is the sheet lines are drawn on, and positive `z` comes toward the camera
+  in its opening view. `Point`, `Line`, and `Path` do not gain a depth field.
 
 ## Research
 

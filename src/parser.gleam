@@ -354,12 +354,24 @@ fn convert_call(
         at,
       ))
       use converted_args <- result.try(convert_call_args(ordered, at))
-      Ok(evaluator.Call(c, list.flatten([before, converted_args, after])))
+      let operands =
+        sphere_detail(callee, list.flatten([before, converted_args, after]))
+      Ok(evaluator.Call(c, operands))
     }
     _ -> {
       use c <- result.try(convert_expr(func, at))
       Ok(evaluator.Call(c, list.append(before, after)))
     }
+  }
+}
+
+// Sphere(center, radius) stays a complete call. The missing detail is 0, which
+// tells the renderer to choose the meridian count from the radius.
+fn sphere_detail(callee: glance.Expression, args: List(Expr)) -> List(Expr) {
+  case callee, list.length(args) {
+    glance.Variable(_, "Sphere"), 2 ->
+      list.append(args, [evaluator.LiteralInt(0)])
+    _, _ -> args
   }
 }
 

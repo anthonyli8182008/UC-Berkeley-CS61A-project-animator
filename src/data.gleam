@@ -61,12 +61,29 @@ pub fn load_library() -> Library {
       case json.parse(stored, library_decoder()) {
         Ok(library) ->
           case normalize(library) {
-            Ok(library) -> library
+            Ok(library) -> add_missing_examples(library)
             Error(Nil) -> examples_library()
           }
         Error(_) -> examples_library()
       }
   }
+}
+
+// Append built-in drawings whose names are not already stored. Sources that
+// are already saved, and which drawing is open, stay as they were.
+fn add_missing_examples(library: Library) -> Library {
+  list.fold(examples.all, library, fn(lib, pair) {
+    let #(name, source) = pair
+    let present = list.any(lib.drawings, fn(drawing) { drawing.name == name })
+    case present {
+      True -> lib
+      False ->
+        Library(
+          ..lib,
+          drawings: list.append(lib.drawings, [Drawing(name, source)]),
+        )
+    }
+  })
 }
 
 /// Replace whatever library is stored. One key holds every drawing and which

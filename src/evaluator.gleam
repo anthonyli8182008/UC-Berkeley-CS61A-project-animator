@@ -31,6 +31,11 @@ pub const constructors: List(Constructor) = [
   #("Point", ["x", "y"]),
   #("Line", ["start", "end"]),
   #("Path", ["shape", "start", "end", "thickness"]),
+  // 3D shapes. Point, Line, and Path keep the fields above.
+  #("Point3", ["x", "y", "z"]),
+  #("Sphere", ["center", "radius", "detail"]),
+  #("Box", ["center", "size"]),
+  #("Triangle", ["a", "b", "c"]),
 ]
 
 /// The name-to-value bindings of a local frame (an immutable Gleam Dict).
@@ -109,13 +114,15 @@ fn eval(expr: Expr, env: Env) -> Result(Value, EvalError) {
     Call(fn_expr, operands) ->
       // YOUR CODE HERE (replace the code below)
       case eval(fn_expr, env) {
-        Ok(eval_value) -> case list.try_map(operands, fn(x){eval(x, env)} ) { 
-          Ok(operands_value) -> case apply(eval_value, operands_value) {
-            Ok(value) -> Ok(value)
+        Ok(eval_value) ->
+          case list.try_map(operands, fn(x) { eval(x, env) }) {
+            Ok(operands_value) ->
+              case apply(eval_value, operands_value) {
+                Ok(value) -> Ok(value)
+                Error(a) -> Error(a)
+              }
             Error(a) -> Error(a)
           }
-          Error(a) -> Error(a)
-        }
         Error(a) -> Error(a)
       }
     // Evaluate the expression v exactly once, then extend env to include
@@ -124,20 +131,22 @@ fn eval(expr: Expr, env: Env) -> Result(Value, EvalError) {
       case eval(v, env) {
         Error(e) -> Error(e)
         // YOUR CODE HERE (replace the code below)
-        Ok(value) -> case extend(env, [#(name, value)]) {
-          new_env -> eval(body, new_env)
-        }
+        Ok(value) ->
+          case extend(env, [#(name, value)]) {
+            new_env -> eval(body, new_env)
+          }
       }
     Case(subject, arms) ->
       // YOUR CODE HERE (replace the code below)
       case eval(subject, env) {
         Error(e) -> Error(e)
-        Ok(value) -> case find_arm(value, arms) {
-          Ok(#(bindings, body)) -> eval(body, extend(env, bindings))
-          Error(Nil) -> Error(errors.NoMatchingCase)
-        }
+        Ok(value) ->
+          case find_arm(value, arms) {
+            Ok(#(bindings, body)) -> eval(body, extend(env, bindings))
+            Error(Nil) -> Error(errors.NoMatchingCase)
+          }
       }
-    Lambda(params, body) -> Ok(VFunc(UserFn("lambda",params, body, env)))
+    Lambda(params, body) -> Ok(VFunc(UserFn("lambda", params, body, env)))
     FieldAccess(record, field) ->
       case eval(record, env) {
         Error(e) -> Error(e)
@@ -183,13 +192,7 @@ pub fn apply(f: Value, args: List(Value)) -> Result(Value, EvalError) {
             Builtin(_, _, run) -> run(args)
             UserFn(_, params, body, parent) ->
               // YOUR CODE HERE (replace the code below)
-              eval(
-                body,
-                Local(
-                  dict.from_list(list.zip(params,args)),
-                  parent
-                )
-              )
+              eval(body, Local(dict.from_list(list.zip(params, args)), parent))
           }
       }
     }
@@ -286,10 +289,14 @@ fn match_list(
     // YOUR CODE HERE (replace the code below)
     [], Some(x), _ -> Ok([#(x, VList(vs))])
     // YOUR CODE HERE
-    [pattern, .. pattern_rest], _, [value, .. value_rest] -> case match_pattern(pattern, value), match_list(pattern_rest, rest, value_rest) {
-      Ok(a), Ok(b) -> Ok(list.append(a,b))
-      _, _ -> Error(Nil)
-    }
+    [pattern, ..pattern_rest], _, [value, ..value_rest] ->
+      case
+        match_pattern(pattern, value),
+        match_list(pattern_rest, rest, value_rest)
+      {
+        Ok(a), Ok(b) -> Ok(list.append(a, b))
+        _, _ -> Error(Nil)
+      }
     _, _, _ -> Error(Nil)
   }
 }

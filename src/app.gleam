@@ -129,9 +129,7 @@ fn run_source(shape_slider: Int, source: String) -> Result(List(Path), String) {
 }
 
 fn render_paths(paths: List(Path)) -> Nil {
-  paths
-  |> list.map(fn(path) { render.render_path(path, path_color) })
-  |> render.set_drawing
+  render.set_drawing(render.scene(paths, path_color))
 }
 
 // Evaluate source at the model's shape slider. A successful run replaces the
@@ -310,14 +308,11 @@ fn view_anim(model: Model) -> Element(Msg) {
         attr.attribute("aria-label", "Drawing"),
         attr.attribute("aria-describedby", "drawing-help"),
       ]),
-      html.p(
-        [attr.id("drawing-help"), attr.class("visually-hidden")],
-        [
-          html.text(
-            "Drag to turn, scroll to come closer, right-drag to slide, Home or double-click to restore the view.",
-          ),
-        ],
-      ),
+      html.p([attr.id("drawing-help"), attr.class("visually-hidden")], [
+        html.text(
+          "Drag to turn, scroll to come closer, right-drag to slide, Home or double-click to restore the view.",
+        ),
+      ]),
     ]),
     view_controls(model),
   ])
@@ -327,10 +322,9 @@ fn view_error(model: Model) -> Element(Msg) {
   case model.output {
     "" -> element.none()
     message ->
-      html.pre(
-        [attr.class("draw-error"), attr.attribute("role", "status")],
-        [html.text(message)],
-      )
+      html.pre([attr.class("draw-error"), attr.attribute("role", "status")], [
+        html.text(message),
+      ])
   }
 }
 

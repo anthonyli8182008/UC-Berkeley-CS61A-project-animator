@@ -9,7 +9,10 @@ import gleam/int
 import gleam/list
 import gleam/result
 import limits
-import shape.{type Path, type Point, type Shape, Line, Path, Point}
+import shape.{
+  type Path, type Point, type Shape, type Vec3, Box, Line, Path, Point, Sphere,
+  Triangle, Vec3,
+}
 
 /// Call the program's draw function on shape_slider, returning its list of
 /// paths or the evaluation error, so the app can show failures.
@@ -53,7 +56,51 @@ fn to_shape(v: Value) -> Result(Shape, EvalError) {
       use b <- result.try(to_point(end))
       Ok(Line(a, b))
     }
+    VData("Sphere", [center, VInt(radius), detail]) -> {
+      use c <- result.try(to_vec(center))
+      use d <- result.try(to_detail(detail))
+      Ok(Sphere(c, int.to_float(radius), d))
+    }
+    // A sphere built with no detail keeps the older two-argument shape.
+    VData("Sphere", [center, VInt(radius)]) -> {
+      use c <- result.try(to_vec(center))
+      Ok(Sphere(c, int.to_float(radius), 0))
+    }
+    VData("Sphere", _) ->
+      Error(BadDrawing(
+        "a Sphere needs a Point3 center, an integer radius, and an integer detail",
+      ))
+    VData("Box", [center, size]) -> {
+      use c <- result.try(to_vec(center))
+      use s <- result.try(to_vec(size))
+      Ok(Box(c, s))
+    }
+    VData("Box", _) ->
+      Error(BadDrawing("a Box needs a Point3 center and a Point3 size"))
+    VData("Triangle", [a, b, c]) -> {
+      use pa <- result.try(to_vec(a))
+      use pb <- result.try(to_vec(b))
+      use pc <- result.try(to_vec(c))
+      Ok(Triangle(pa, pb, pc))
+    }
+    VData("Triangle", _) ->
+      Error(BadDrawing("a Triangle needs three Point3 corners"))
     _ -> Error(BadDrawing("a Path's shape must be a recognized shape"))
+  }
+}
+
+fn to_detail(v: Value) -> Result(Int, EvalError) {
+  case v {
+    VInt(n) -> Ok(n)
+    _ -> Error(BadDrawing("a Sphere's detail must be an integer"))
+  }
+}
+
+fn to_vec(v: Value) -> Result(Vec3, EvalError) {
+  case v {
+    VData("Point3", [VInt(x), VInt(y), VInt(z)]) ->
+      Ok(Vec3(int.to_float(x), int.to_float(y), int.to_float(z)))
+    _ -> Error(BadDrawing("expected a Point3"))
   }
 }
 

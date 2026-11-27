@@ -1,0 +1,46 @@
+# A 3D drawing language on the same sheet
+
+This plan adds wireframe shapes to the language. It does not replace `docs/plan/plan.md`. Lines stay on the sheet that plan describes: the same clock, the same lamp, the same camera, the same ribbons. A drawing that contains only lines is that picture. The build limits in `AGENTS.md` still hold: `Point`, `Line`, and `Path` do not gain fields, and `eval` and `apply` are not rewritten.
+
+## The language
+
+`draw` still returns `List(Path)`. A path is still a shape, a start time, an end time, and a thickness. Thickness is the width of the stroke, for a line and for a wireframe.
+
+Four constructors are added, and nothing else:
+
+- `Point3(x, y, z)`. The same 1000-unit box as `Point`. `y` grows downward. `z = 0` is the sheet. Positive `z` comes toward the camera in its opening pose. `x`, `y`, and `z` are integers in those units.
+- `Sphere(center, radius, detail)`. The edges of a wireframe ball. `center` is a `Point3`. `radius` is an integer length. A negative radius is the same ball as the positive one. `detail` is the number of meridians, from 4 to 48, and the steps from pole to pole are half of that, rounded. Leaving `detail` out, or passing 0, chooses the count from the radius, about one edge every 28 units, so a small ball stays open and a large one is not a handful of lines. `Sphere(center, radius)` is that choice.
+- `Box(center, size)`. The twelve edges of an axis-aligned box. `center` is its middle. `size` is its width, height, and depth as a `Point3`. The sign of a component is ignored, because a size is a length.
+- `Triangle(a, b, c)`. The three edges joining three `Point3` corners.
+
+A `Line` still takes two `Point` values. A `Point` still has no `z`. Putting a `Point3` where a `Point` belongs, or the reverse, is a drawing error.
+
+## How a wireframe is revealed
+
+The clock is the one the sheet already has. A wireframe is absent before its start. From start to end the pen walks its edges in order, the way a line walks from its first point to its last. A finished edge is the whole segment. The edge being drawn runs from its first vertex toward its second. The pen does not scale the shape, and it does not draw a stroke from the end of one edge to the start of the next. At the end every edge is complete. A path with `end <= start` is complete the moment it starts, which is the rule `src/shape.gleam` already gives an instant path. Pause holds the pen where it is. Reverse walks the edges back. Reset is the only control that returns the clock to 0, and it does not move the camera. Changing the code or the shape slider replaces the drawing and leaves the clock and the camera where they are.
+
+The shape slider is still the integer passed to `draw`. It does not, by itself, orbit the view. The sphere example uses it as detail. The box and the beacon use it as a size.
+
+## How a wireframe is drawn
+
+The viewport is the one the sheet already turns. A program point `(x, y, z)` is the world point `(x, -y, z)`, the same flip the ribbons use for `y`. The projection, the opening pose, and the pointer map are unchanged.
+
+Each edge is a stroke of the path's thickness, in the lamp color `#ff8300`, with the same fringe and the same halo as a line. No face is filled. The strokes are drawn into the sheet's ink, so a drawing that contains only lines never enters the wireframe pass and its picture is unchanged. There is no second hue and no shaded body.
+
+A sphere's edges are its meridians, from the up pole to the down pole, one meridian after another, and then its rings. A box's edges run around one face, then the four edges that join the faces, then the opposite face. A triangle's edges run from the first corner to the second, to the third, and back to the first.
+
+If WebGL2 is missing, a wireframe is those same edges with `z` dropped, stroked in the 2D loop, in the same order, with no perspective and no halo. The line loop in that fallback is unchanged.
+
+## The examples
+
+`fan` stays the first drawing, and its source stays the fan. `square_spiral`, `string_art`, and `tree` stay lines. Three drawings are added after them:
+
+- `sphere`. One wireframe ball at the origin, radius 150. The pen traces it over four seconds. The shape slider raises `detail`, from 16 meridians up to the cap of 48.
+- `box`. One wireframe box at the origin, wider than it is deep. The pen traces its twelve edges over 2.4 seconds. The shape slider raises its size.
+- `beacon`. A plinth, a door, four corner balls, a shaft, a gallery and a balcony, a lamp, and a roof of four triangles, each one a wireframe. The shape slider raises the shaft, and the lamp and the roof rise with it. The parts are traced in sequence over about three and a half seconds, then the clock holds.
+
+A saved library is not cleared. A stored drawing keeps its source, and the drawing that was open stays open. A built-in name that is not already in the library is appended, so these three can be opened without replacing anyone's source. That append is not written back until the library is saved for some other reason.
+
+## Left as they are
+
+The selectors, the slider ranges, `parse_rate`, the single `localStorage` key, and the rule that playback starts at speed 1 and holds on the last frame. The evaluation core. The fields of `Point`, `Line`, and `Path`.

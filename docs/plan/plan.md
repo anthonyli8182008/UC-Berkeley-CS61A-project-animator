@@ -248,7 +248,7 @@ These are the parts of the repository the design touches. The order is not a bui
 - `src/examples.gleam` holds the fan’s timing only. The first path is instant. The later paths stay on 0 to 30. The name `fan` and the coordinates stay. The other examples stay.
 - `src/editor_ffi.mjs` holds the theme colors, the focus outline, and Escape blurring the editor. Tab continues to indent.
 
-Untouched: `test/`, the fields of `Point`, `Line`, and `Path`, and the evaluation core of `src/evaluator.gleam` (`eval`, `apply`, and the pattern match that implements them). No new `Shape` variant. A variant with a real `z`, or a `ColorLine`, would have to land together in `src/shape.gleam`, the constructors list, `src/drawing.gleam`, and `src/render.gleam`. This picture does not need either. The interactive view is the camera, and the ink is one color.
+Untouched by this picture: `test/`, the fields of `Point`, `Line`, and `Path`, and the evaluation core of `src/evaluator.gleam` (`eval`, `apply`, and the pattern match that implements them). This picture adds no `Shape` variant and does not recolor a line. The ink is one color, and the interactive view is the camera. Solid shapes are a later language, `docs/plan/3d-language.md`. They are variants, landed together in `src/shape.gleam`, the constructors list, `src/drawing.gleam`, and `src/render.gleam`. They do not move this fan off the sheet.
 
 ## Left out
 
@@ -256,7 +256,7 @@ Each of these was a candidate and is excluded for a reason already measured or a
 
 - An automatic camera move, `autoRotate`, a timed intro, and a lower opening elevation. No duration and no replacement angle were published. A steeper slant would thin the ribbon. The amazement ranking excludes a camera that moves by itself.
 - Opening on the empty box’s corners. That pose makes thickness 3 a coverage-dropped hairline. Dolly-out still reaches the box. The opening frames the fan and stays fixed.
-- A new `Shape` variant, for color or for `z`. One path color and the camera already answer this picture. The fan would stay on the plane unless its source changed.
+- A new `Shape` variant on the fan, for color or for `z`. One path color and the camera already answer this picture. The fan stays on the plane. Solids, which are not this fan, are specified separately in `docs/plan/3d-language.md`.
 - Clearing or rewriting `animator-library`. Saved drawings stay as stored.
 - A perspective faked inside the 2D fallback. That loop has no camera.
 - three.js as a dependency. The build has nowhere to fetch it, and the contracts it would supply are the ones this plan states.

@@ -1,0 +1,19 @@
+# Gleam's compiler output: compiled JavaScript, downloaded packages, and caches.
+/build/
+
+# Leftovers from an Erlang build.
+*.beam
+*.ez
+erl_crash.dump
+
+# Session logs from the provenance tool. The manifest stays tracked.
+.provenance/*.slog
+.provenance/*.slog.meta
+
+# Operating system and editor scratch files.
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+*.swp
+*~

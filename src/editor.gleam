@@ -89,7 +89,28 @@ fn functions() -> List(RefEntry) {
     RefEntry("Line(start: Point, end: Point)", "a straight-line shape"),
     RefEntry(
       "Path(shape, start: Int, end: Int, thickness: Int)",
-      "draws a shape between times `start` and `end`, in 1/10 s (end <= start draws it instantly)",
+      "draws a shape from time start to time end, in tenths of a second. end <= start draws it complete. thickness is the width of the stroke",
+    ),
+  ]
+}
+
+fn solids() -> List(RefEntry) {
+  [
+    RefEntry(
+      "Point3(x: Int, y: Int, z: Int)",
+      "a point in the same units as Point. y grows downward. z = 0 is the sheet lines lie on, and positive z comes toward the opening camera",
+    ),
+    RefEntry(
+      "Sphere(center: Point3, radius: Int, detail: Int)",
+      "a wireframe ball. detail is how many meridians it has, from 4 to 48. Leave it out, or pass 0, and the count follows the radius. A negative radius is the same ball",
+    ),
+    RefEntry(
+      "Box(center: Point3, size: Point3)",
+      "the twelve edges of a box, drawn one after another. size is width, height, and depth, and the sign of a size is ignored",
+    ),
+    RefEntry(
+      "Triangle(a: Point3, b: Point3, c: Point3)",
+      "the three edges of a triangle, drawn from point to point",
     ),
   ]
 }
@@ -127,6 +148,7 @@ fn view_reference_panel() -> Element(msg) {
     html.div([attr.class("reference-body")], [
       ref_group("Inputs", inputs()),
       ref_group("Functions", functions()),
+      ref_group("Wireframes", solids()),
       ref_group("Lists", list_functions()),
     ]),
   ])

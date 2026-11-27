@@ -31,6 +31,13 @@
 // with the previous frame. The shoulder compresses only the excess above
 // #ff8300, then the color is encoded back to sRGB.
 //
+// A sphere, box, or triangle is a wireframe in that same world. A program point
+// (x, y, z) is world (x, -y, z). The pen walks its edges in order, from vertex
+// to vertex, over the path's own time, the way a line walks from its start to
+// its end. Each edge is a stroke of the path's thickness: the same lamp, the
+// same fringe, and the same halo as a line. No face is filled. A drawing with
+// no wireframe never enters that pass, so a sheet of lines is unchanged.
+//
 // Values cross the Gleam/JS boundary directly — no JSON: a Gleam record arrives
 // as an object with named fields, and a Gleam list is iterable.
 
@@ -121,12 +128,15 @@ const WEBGL_ATTRIBS = {
   failIfMajorPerformanceCaveat: false,
 };
 
-// Replace the drawing being animated. `pathList` is the List(RenderPath) built
-// by render.gleam; each path's points are packed into a flat Float64Array so
-// the per-frame draw loop touches only contiguous numbers.
-export function setDrawing(pathList) {
+// Replace the drawing being animated. `scene` is the Scene built by
+// render.gleam: lines in `paths`, wireframes in `solids`. Each line's points
+// are packed into a flat Float64Array so the per-frame stroke loop touches
+// only contiguous numbers. A wireframe is packed once, here, as the edges the
+// pen will walk. The clock does not rebuild that list, and it does not move
+// the camera.
+export function setDrawing(scene) {
   const paths = [];
-  for (const p of pathList) {
+  for (const p of scene.paths) {
     const flat = [];
     for (const q of p.points) flat.push(q.x, q.y);
     paths.push({
@@ -137,11 +147,24 @@ export function setDrawing(pathList) {
       end: p.end,
     });
   }
+  const wires = [];
+  wireFloats = 0;
+  for (const s of scene.solids) {
+    const edges = [];
+    appendWireEdges(edges, s);
+    wires.push({
+      pts: new Float32Array(edges),
+      thickness: s.thickness,
+      color: s.color,
+      start: s.start,
+      end: s.end,
+    });
+  }
   // Keep the current clock across drawing swaps: dragging the shape slider on an
   // already-finished drawing shows the new shape complete, rather than restarting.
   // `endClock` is the moment the last path finishes drawing, past which the frame
   // loop holds time still (see frame).
-  drawing = { paths, endClock: drawingEndClock(paths) };
+  drawing = { paths, wires, endClock: drawingEndClock(paths, wires) };
   // A new drawing is the signal to try the bloom again after a slow machine dropped it.
   bloomSuspended = false;
   slowFrames = 0;
@@ -156,12 +179,14 @@ export function setDrawing(pathList) {
 // time (u = 1). A path finishes at its `end` time, or right at `start` when it
 // has no positive duration (end ≤ start, an instant path). An empty drawing
 // has nothing to finish, so time runs on unbounded (Infinity).
-function drawingEndClock(paths) {
+function drawingEndClock(paths, wires) {
   let end = Infinity;
-  for (const p of paths) {
+  const consider = (p) => {
     const finish = Math.max(p.start, p.end);
     end = end === Infinity ? finish : Math.max(end, finish);
-  }
+  };
+  for (const p of paths) consider(p);
+  for (const w of wires) consider(w);
   return end;
 }
 
@@ -342,6 +367,7 @@ function render2d() {
       drawUpToU(p, u);
     }
   }
+  drawWires2d();
 }
 
 // How much of a path is revealed now: its parameter u ∈ [0, 1], advancing
@@ -635,6 +661,20 @@ let blitVao = null;
 const blitUniforms = {};
 const presentUniforms = {};
 
+let wireProgram = null;
+let wireVao = null;
+let wireBuffer = null;
+let wireReady = false;
+const wireUniforms = {};
+// aP0 (3), aP1 (3), half, color (3), heat0, heat1.
+const WIRE_STRIDE = 12;
+let wireData = new Float32Array(256 * WIRE_STRIDE);
+let wireCount = 0;
+// Program-space edge floats packed for every wireframe. Past this, the rest
+// of the edges are left out so one drawing cannot allocate without bound.
+const MAX_WIRE_FLOATS = 250000 * 6;
+let wireFloats = 0;
+
 let camPos = new Float64Array([OPEN, OPEN, OPEN]);
 let camTarget = new Float64Array([0, 0, 0]);
 let panOffset = new Float64Array(3);
@@ -655,6 +695,7 @@ function onContextLost(event) {
   event.preventDefault();
   glReady = false;
   lampReady = false;
+  wireReady = false;
   // The context is gone, so the GPU objects are not deleted here.
   strokeTarget = null;
   bloomA = null;
@@ -748,6 +789,7 @@ const BLIT_VERTS = new Float32Array([
 function createGlResources() {
   glReady = false;
   lampReady = false;
+  wireReady = false;
   const ribbon = linkProgram(VERT, FRAG);
   if (!ribbon) return;
   program = ribbon;
@@ -777,6 +819,7 @@ function createGlResources() {
     uniforms[name] = gl.getUniformLocation(program, name);
   }
   glReady = true;
+  createWireResources();
 
   blitProgram = linkProgram(BLIT_VERT, BLIT_FRAG);
   presentProgram = linkProgram(BLIT_VERT, PRESENT_FRAG);
@@ -854,14 +897,14 @@ function renderSheet() {
   const useLamp = lampReady && ensureTargets(w, h);
   if (!useLamp) {
     drawDirect(w, h, viewProj, right, up, back, tanHalf, fringe);
-    return;
+  } else {
+    drawRibbons(strokeTarget.fbo, w, h, viewProj, right, up, back, tanHalf, fringe);
+    let bloomTex = null;
+    if (!reduceTransparency && !bloomSuspended && bloomIterations > 0) {
+      bloomTex = blurStroke();
+    }
+    present(bloomTex, w, h);
   }
-  drawRibbons(strokeTarget.fbo, w, h, viewProj, right, up, back, tanHalf, fringe);
-  let bloomTex = null;
-  if (!reduceTransparency && !bloomSuspended && bloomIterations > 0) {
-    bloomTex = blurStroke();
-  }
-  present(bloomTex, w, h);
 }
 
 function drawDirect(w, h, viewProj, right, up, back, tanHalf, fringe) {
@@ -876,6 +919,7 @@ function drawDirect(w, h, viewProj, right, up, back, tanHalf, fringe) {
   if (instanceCount > 0) {
     drawRibbonGeometry(viewProj, w, h, right, up, back, tanHalf, fringe, 1);
   }
+  drawWires(viewProj, w, h, right, back, fringe, 1);
 }
 
 function drawRibbons(fbo, w, h, viewProj, right, up, back, tanHalf, fringe) {
@@ -888,8 +932,10 @@ function drawRibbons(fbo, w, h, viewProj, right, up, back, tanHalf, fringe) {
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
-  if (instanceCount === 0) return;
-  drawRibbonGeometry(viewProj, w, h, right, up, back, tanHalf, fringe, 0);
+  if (instanceCount > 0) {
+    drawRibbonGeometry(viewProj, w, h, right, up, back, tanHalf, fringe, 0);
+  }
+  drawWires(viewProj, w, h, right, back, fringe, 0);
 }
 
 function drawRibbonGeometry(viewProj, w, h, right, up, back, tanHalf, fringe, encode) {
@@ -916,6 +962,378 @@ function drawRibbonGeometry(viewProj, w, h, right, up, back, tanHalf, fringe, en
   gl.bindVertexArray(null);
 }
 
+// ── Wireframes ────────────────────────────────────────────────────────────────
+//
+// Packed once per setDrawing, as edges in program space. Each frame reveals a
+// prefix of that list: every finished edge, then the current edge grown from
+// its first vertex toward its second. Pause holds the pen. Reverse walks it
+// back. The strokes are drawn into the same target as the sheet, with the
+// path's thickness, so they take the same lamp, fringe, and halo. No face is
+// filled. With no edges this pass returns before it touches any GL state.
+
+const WIRE_VERT = `#version 300 es
+precision highp float;
+
+uniform mat4 uViewProj;
+uniform vec2 uViewport;
+uniform float uFringePx;
+uniform vec3 uCamRight;
+uniform vec3 uCamBack;
+
+in vec2 aCorner;
+in vec3 aP0;
+in vec3 aP1;
+in float aHalf;
+in vec3 aColor;
+in float aHeat0;
+in float aHeat1;
+
+flat out vec3 fA;
+flat out vec3 fB;
+flat out float fHalf;
+flat out vec3 fColor;
+flat out vec3 fSide;
+flat out float fHeat0;
+flat out float fHeat1;
+
+void main() {
+  float end = aCorner.x;
+  float sideSign = aCorner.y;
+  vec3 seg = aP1 - aP0;
+  float segLen = length(seg);
+  vec3 dir = segLen > 1e-6 ? seg / segLen : uCamRight;
+  vec3 side = cross(dir, uCamBack);
+  float sideLen = length(side);
+  if (sideLen < 1e-4) side = uCamRight;
+  else side /= sideLen;
+  float along = end < 0.5 ? -1.0 : 1.0;
+  vec3 center = end < 0.5 ? aP0 : aP1;
+  vec3 corner = center + side * (sideSign * aHalf) + dir * (along * aHalf);
+
+  fA = aP0;
+  fB = aP1;
+  fHalf = aHalf;
+  fColor = aColor;
+  fSide = side;
+  fHeat0 = aHeat0;
+  fHeat1 = aHeat1;
+
+  vec4 clipCorner = uViewProj * vec4(corner, 1.0);
+  vec4 clipCenter = uViewProj * vec4(center, 1.0);
+  vec4 clipAcross = uViewProj * vec4(center + side * aHalf, 1.0);
+  vec4 clipAlong = uViewProj * vec4(center + dir * (along * aHalf), 1.0);
+  if (clipCenter.w <= 0.0 || clipAcross.w <= 0.0 || clipAlong.w <= 0.0) {
+    gl_Position = clipCorner;
+    return;
+  }
+
+  vec2 ndcC = clipCenter.xy / clipCenter.w;
+  vec2 toPx = 0.5 * uViewport;
+  vec2 pxAcross = (clipAcross.xy / clipAcross.w - ndcC) * toPx;
+  vec2 pxAlong = (clipAlong.xy / clipAlong.w - ndcC) * toPx;
+  float halfPx = length(pxAcross);
+  float alongPx = length(pxAlong);
+  vec2 acrossDir = halfPx > 1e-3 ? pxAcross / halfPx : vec2(0.0);
+  vec2 alongDir = alongPx > 1e-3 ? pxAlong / alongPx : vec2(0.0);
+  if (halfPx <= 1e-3) {
+    vec2 sdir = alongPx > 1e-3 ? alongDir : vec2(1.0, 0.0);
+    acrossDir = vec2(-sdir.y, sdir.x);
+  }
+  if (alongPx <= 1e-3) {
+    alongDir = vec2(-acrossDir.y, acrossDir.x);
+    if (along < 0.0) alongDir = -alongDir;
+  }
+
+  float coverAcross = max(halfPx, 0.5) + uFringePx;
+  float coverAlong = max(alongPx, 0.5) + uFringePx;
+  vec2 extraPx = acrossDir * (sideSign * max(coverAcross - halfPx, 0.0))
+    + alongDir * max(coverAlong - alongPx, 0.0);
+  clipCorner.xy += (extraPx * 2.0 / uViewport) * clipCorner.w;
+  gl_Position = clipCorner;
+}
+`;
+
+const WIRE_FRAG = `#version 300 es
+precision highp float;
+
+uniform mat4 uViewProj;
+uniform vec2 uViewport;
+uniform float uFringePx;
+uniform float uHeat;
+uniform vec3 uLamp;
+uniform float uEncode;
+
+flat in vec3 fA;
+flat in vec3 fB;
+flat in float fHalf;
+flat in vec3 fColor;
+flat in vec3 fSide;
+flat in float fHeat0;
+flat in float fHeat1;
+
+out vec4 fragColor;
+
+vec3 shoulder(vec3 c) {
+  vec3 excess = max(c - uLamp, vec3(0.0));
+  vec3 base = min(c, uLamp);
+  return base + excess / (vec3(1.0) + excess);
+}
+
+vec3 encodeSrgb(vec3 c) {
+  c = clamp(c, 0.0, 1.0);
+  vec3 lo = c * 12.92;
+  vec3 hi = 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055;
+  return mix(hi, lo, lessThanEqual(c, vec3(0.0031308)));
+}
+
+void main() {
+  vec4 ca = uViewProj * vec4(fA, 1.0);
+  vec4 cb = uViewProj * vec4(fB, 1.0);
+  vec4 cn = uViewProj * vec4(fA + fSide * fHalf, 1.0);
+  if (ca.w <= 0.0 || cb.w <= 0.0 || cn.w <= 0.0) {
+    discard;
+    return;
+  }
+
+  vec2 aPx = (ca.xy / ca.w * 0.5 + 0.5) * uViewport;
+  vec2 bPx = (cb.xy / cb.w * 0.5 + 0.5) * uViewport;
+  vec2 nPx = (cn.xy / cn.w * 0.5 + 0.5) * uViewport;
+  vec2 ba = bPx - aPx;
+  float baLen2 = dot(ba, ba);
+  float param = baLen2 > 1e-6 ? clamp(dot(gl_FragCoord.xy - aPx, ba) / baLen2, 0.0, 1.0) : 0.0;
+  float distPx = length(gl_FragCoord.xy - (aPx + ba * param));
+  float halfPx = length(nPx - aPx);
+
+  float alpha = 1.0;
+  if (halfPx * 2.0 < 1.0) {
+    alpha = clamp(halfPx * 2.0, 0.0, 1.0);
+    halfPx = 0.5;
+  }
+
+  float edge = distPx - halfPx;
+  if (edge > uFringePx) {
+    discard;
+    return;
+  }
+  float cov = 1.0;
+  if (uFringePx > 0.0 && edge > 0.0) {
+    float radius = ${AA_PX.toFixed(1)};
+    cov = exp(-(edge * edge) / (radius * radius));
+  }
+  float heat = mix(fHeat0, fHeat1, param);
+  vec3 lit = fColor + vec3(uHeat) * heat;
+  float a = cov * alpha;
+  if (uEncode > 0.5) {
+    fragColor = vec4(encodeSrgb(shoulder(lit)) * a, a);
+  } else {
+    fragColor = vec4(lit * a, a);
+  }
+}
+`;
+
+function createWireResources() {
+  wireReady = false;
+  wireProgram = linkProgram(WIRE_VERT, WIRE_FRAG);
+  if (!wireProgram) {
+    console.error("The wireframe shader did not link; 3D shapes will not be drawn.");
+    return;
+  }
+  wireVao = gl.createVertexArray();
+  wireBuffer = gl.createBuffer();
+  gl.bindVertexArray(wireVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, cornerBuffer);
+  const cornerLoc = gl.getAttribLocation(wireProgram, "aCorner");
+  gl.enableVertexAttribArray(cornerLoc);
+  gl.vertexAttribPointer(cornerLoc, 2, gl.FLOAT, false, 8, 0);
+  gl.vertexAttribDivisor(cornerLoc, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, wireBuffer);
+  const stride = WIRE_STRIDE * 4;
+  wireAttrib("aP0", 3, 0, stride);
+  wireAttrib("aP1", 3, 12, stride);
+  wireAttrib("aHalf", 1, 24, stride);
+  wireAttrib("aColor", 3, 28, stride);
+  wireAttrib("aHeat0", 1, 40, stride);
+  wireAttrib("aHeat1", 1, 44, stride);
+  gl.bindVertexArray(null);
+  for (const name of [
+    "uViewProj", "uViewport", "uFringePx", "uCamRight", "uCamBack",
+    "uHeat", "uLamp", "uEncode",
+  ]) {
+    wireUniforms[name] = gl.getUniformLocation(wireProgram, name);
+  }
+  wireReady = true;
+}
+
+function wireAttrib(name, size, offset, stride) {
+  const loc = gl.getAttribLocation(wireProgram, name);
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, offset);
+  gl.vertexAttribDivisor(loc, 1);
+}
+
+function drawWires(viewProj, w, h, right, back, fringe, encode) {
+  if (!wireReady || wireCount === 0 || !gl || gl.isContextLost()) return;
+  gl.useProgram(wireProgram);
+  gl.uniformMatrix4fv(wireUniforms.uViewProj, false, viewProj);
+  gl.uniform2f(wireUniforms.uViewport, w, h);
+  gl.uniform1f(wireUniforms.uFringePx, fringe);
+  gl.uniform3f(wireUniforms.uCamRight, right[0], right[1], right[2]);
+  gl.uniform3f(wireUniforms.uCamBack, back[0], back[1], back[2]);
+  gl.uniform1f(wireUniforms.uHeat, heatExcess);
+  gl.uniform3f(wireUniforms.uLamp, LAMP[0], LAMP[1], LAMP[2]);
+  gl.uniform1f(wireUniforms.uEncode, encode);
+  gl.bindVertexArray(wireVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, wireBuffer);
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    wireData.subarray(0, wireCount * WIRE_STRIDE),
+    gl.DYNAMIC_DRAW,
+  );
+  gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, wireCount);
+  gl.bindVertexArray(null);
+}
+
+function drawWires2d() {
+  if (!drawing || !drawing.wires) return;
+  for (const w of drawing.wires) {
+    if (clock < w.start) continue;
+    drawWire2d(w, penU(w));
+  }
+}
+
+// The same prefix as the sheet, with z dropped. The 2D loop has no camera.
+function drawWire2d(w, u) {
+  const pts = w.pts;
+  const edges = pts.length / 6;
+  if (edges < 1 || !(w.thickness > 0)) return;
+  const color = typeof w.color === "string" ? w.color : "#ff8300";
+  if (u <= 0) {
+    ctx.beginPath();
+    ctx.fillStyle = color;
+    ctx.arc(pts[0], pts[1], w.thickness / 2, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  ctx.beginPath();
+  const n = u >= 1 ? edges : u * edges;
+  const k = Math.min(edges, Math.floor(n));
+  for (let i = 0; i < k; i++) {
+    const o = i * 6;
+    ctx.moveTo(pts[o], pts[o + 1]);
+    ctx.lineTo(pts[o + 3], pts[o + 4]);
+  }
+  const frac = n - k;
+  if (k < edges && frac > 0) {
+    const o = k * 6;
+    const ax = pts[o];
+    const ay = pts[o + 1];
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(ax + (pts[o + 3] - ax) * frac, ay + (pts[o + 4] - ay) * frac);
+  }
+  ctx.lineWidth = w.thickness;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+}
+
+function appendWireEdges(edges, s) {
+  if (s.radius !== undefined && s.center) {
+    addSphereEdges(edges, s.center, s.radius, s.detail);
+  } else if (s.size && s.center) {
+    addBoxEdges(edges, s.center, s.size);
+  } else if (s.a && s.b && s.c) {
+    addTriangleEdges(edges, s.a, s.b, s.c);
+  }
+}
+
+// detail is the meridian count. 0 chooses one from the radius, about one
+// edge every 28 units, so a small ball stays open and a large one does not
+// stay a handful of lines. The count is kept between 4 and 48.
+function sphereDivisions(radius, detail) {
+  const spacing = 28;
+  let slices = Math.round(Math.abs(Number(detail)));
+  if (!Number.isFinite(slices) || slices === 0) {
+    slices = Math.round((2 * Math.PI * Math.abs(radius)) / spacing);
+  }
+  if (slices < 4) slices = 4;
+  if (slices > 48) slices = 48;
+  return { slices, stacks: Math.max(2, Math.round(slices / 2)) };
+}
+
+function addSphereEdges(edges, center, radius, detail) {
+  const r = Math.abs(radius);
+  if (!(r > 0)) return;
+  const { slices, stacks } = sphereDivisions(r, detail);
+  for (let j = 0; j < slices; j++) {
+    for (let i = 0; i < stacks; i++) {
+      pushEdge(
+        edges,
+        sphereAt(center, r, i, j, stacks, slices),
+        sphereAt(center, r, i + 1, j, stacks, slices),
+      );
+    }
+  }
+  for (let i = 1; i < stacks; i++) {
+    for (let j = 0; j < slices; j++) {
+      pushEdge(
+        edges,
+        sphereAt(center, r, i, j, stacks, slices),
+        sphereAt(center, r, i, j + 1, stacks, slices),
+      );
+    }
+  }
+}
+
+// phi = 0 is the pole toward smaller program y, which is up on the sheet.
+function sphereAt(center, r, i, j, stacks, slices) {
+  const phi = (i / stacks) * Math.PI;
+  const ring = Math.sin(phi);
+  const theta = (j / slices) * Math.PI * 2;
+  return [
+    center.x + ring * Math.cos(theta) * r,
+    center.y - Math.cos(phi) * r,
+    center.z + ring * Math.sin(theta) * r,
+  ];
+}
+
+function addBoxEdges(edges, center, size) {
+  const hx = Math.abs(size.x) / 2;
+  const hy = Math.abs(size.y) / 2;
+  const hz = Math.abs(size.z) / 2;
+  if (hx + hy + hz === 0) return;
+  const p = (x, y, z) => [center.x + x, center.y + y, center.z + z];
+  const v = [
+    p(-hx, -hy, -hz),
+    p(hx, -hy, -hz),
+    p(hx, -hy, hz),
+    p(-hx, -hy, hz),
+    p(-hx, hy, -hz),
+    p(hx, hy, -hz),
+    p(hx, hy, hz),
+    p(-hx, hy, hz),
+  ];
+  const pairs = [
+    [0, 1], [1, 2], [2, 3], [3, 0],
+    [0, 4], [1, 5], [2, 6], [3, 7],
+    [4, 5], [5, 6], [6, 7], [7, 4],
+  ];
+  for (const [i, j] of pairs) pushEdge(edges, v[i], v[j]);
+}
+
+function addTriangleEdges(edges, a, b, c) {
+  pushEdge(edges, [a.x, a.y, a.z], [b.x, b.y, b.z]);
+  pushEdge(edges, [b.x, b.y, b.z], [c.x, c.y, c.z]);
+  pushEdge(edges, [c.x, c.y, c.z], [a.x, a.y, a.z]);
+}
+
+function pushEdge(edges, a, b) {
+  if (wireFloats + 6 > MAX_WIRE_FLOATS) return;
+  const dx = a[0] - b[0];
+  const dy = a[1] - b[1];
+  const dz = a[2] - b[2];
+  if (dx * dx + dy * dy + dz * dz < 1e-8) return;
+  edges.push(a[0], a[1], a[2], b[0], b[1], b[2]);
+  wireFloats += 6;
+}
 function dropTargets() {
   const lost = !gl || gl.isContextLost();
   if (!lost) {
@@ -1052,9 +1470,16 @@ function present(bloomTex, w, h) {
 
 function buildSegments() {
   instanceCount = 0;
+  wireCount = 0;
+  if (!drawing) return;
   for (const p of drawing.paths) {
     if (clock < p.start) continue;
     appendPath(p, penU(p));
+  }
+  if (!drawing.wires) return;
+  for (const w of drawing.wires) {
+    if (clock < w.start) continue;
+    appendWire(w, penU(w));
   }
 }
 
@@ -1147,6 +1572,71 @@ function pushSegment(x0, y0, x1, y1, half, color, heat0, heat1) {
   instanceData[o + 8] = heat0;
   instanceData[o + 9] = heat1;
   instanceCount += 1;
+}
+
+// The same prefix as appendPath, over disconnected edges. A finished edge is
+// the whole segment. The current edge runs from its first vertex toward its
+// second. The pen does not draw a line between one edge and the next.
+function appendWire(w, u) {
+  const pts = w.pts;
+  const edges = pts.length / 6;
+  if (edges < 1 || !(w.thickness > 0)) return;
+  const half = w.thickness / 2;
+  const color = parseColor(w.color);
+  if (u <= 0) {
+    const h = pathHeat(w, 0);
+    pushWire(pts[0], pts[1], pts[2], pts[0], pts[1], pts[2], half, color, h, h);
+    return;
+  }
+  const n = u >= 1 ? edges : u * edges;
+  const k = Math.min(edges, Math.floor(n));
+  for (let i = 0; i < k; i++) {
+    const o = i * 6;
+    pushWire(
+      pts[o], pts[o + 1], pts[o + 2],
+      pts[o + 3], pts[o + 4], pts[o + 5],
+      half, color,
+      pathHeat(w, i / edges), pathHeat(w, (i + 1) / edges),
+    );
+  }
+  const frac = n - k;
+  if (k < edges && frac > 0) {
+    const o = k * 6;
+    const ax = pts[o];
+    const ay = pts[o + 1];
+    const az = pts[o + 2];
+    pushWire(
+      ax, ay, az,
+      ax + (pts[o + 3] - ax) * frac,
+      ay + (pts[o + 4] - ay) * frac,
+      az + (pts[o + 5] - az) * frac,
+      half, color,
+      pathHeat(w, k / edges), pathHeat(w, u),
+    );
+  }
+}
+
+function pushWire(x0, y0, z0, x1, y1, z1, half, color, heat0, heat1) {
+  if (wireCount * WIRE_STRIDE + WIRE_STRIDE > wireData.length) {
+    const next = new Float32Array(wireData.length * 2);
+    next.set(wireData);
+    wireData = next;
+  }
+  const o = wireCount * WIRE_STRIDE;
+  // Program y grows downward. World +Y is up.
+  wireData[o] = x0;
+  wireData[o + 1] = -y0;
+  wireData[o + 2] = z0;
+  wireData[o + 3] = x1;
+  wireData[o + 4] = -y1;
+  wireData[o + 5] = z1;
+  wireData[o + 6] = half;
+  wireData[o + 7] = color[0];
+  wireData[o + 8] = color[1];
+  wireData[o + 9] = color[2];
+  wireData[o + 10] = heat0;
+  wireData[o + 11] = heat1;
+  wireCount += 1;
 }
 
 function parseColor(hex) {
