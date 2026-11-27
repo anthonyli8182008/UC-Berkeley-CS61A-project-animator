@@ -80,4 +80,4 @@ Do not invent the missing fact, and do not edit the app to stand in for it.
 
 Log research under `docs/research/`. Log plans under `docs/plan/`. A plan states what
 the app will be and justifies each choice. It does not include the steps of
-implementation.
+implementation. The build order for the current plan is `docs/plan/steps.md`.
