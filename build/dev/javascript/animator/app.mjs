@@ -143,7 +143,7 @@ const normal_speed = 1.0;
 
 const shape_min = 0;
 
-const path_color = "#e8d8b0";
+const path_color = "#ff8300";
 
 const new_drawing_source = "fn draw(shape_slider: Int) -> List(Path) {\n  [Path(Line(Point(0, 0), Point(shape_slider * 4, 80)), 0, 20, 3)]\n}\n";
 
@@ -178,7 +178,7 @@ export function init(_) {
   let library = $data.load_library();
   let source = $data.open_source(library);
   return [
-    new Model(source, true, "", shape_min, normal_speed, false, library, 0),
+    new Model(source, false, "", shape_min, normal_speed, false, library, 0),
     $effect.batch(
       listPrepend(
         $editor.mount(source, (var0) => { return new SetCode(var0); }),
@@ -621,9 +621,12 @@ function view_controls(model) {
   return $html.div(
     listPrepend($attr.class$("control-panel"), $List$Empty$const),
     listPrepend(
-      $html.span(
-        listPrepend($attr.class$("control-title"), $List$Empty$const),
-        listPrepend($html.text("Control Panel"), $List$Empty$const),
+      $html.p(
+        listPrepend($attr.class$("turn-hint"), $List$Empty$const),
+        listPrepend(
+          $html.text("Drag to turn the sheet. Scroll to move in or out."),
+          $List$Empty$const,
+        ),
       ),
       listPrepend(
         view_drawing_menu(model),
@@ -692,7 +695,10 @@ function view_error(model) {
   } else {
     let message = $;
     return $html.pre(
-      listPrepend($attr.class$("draw-error"), $List$Empty$const),
+      listPrepend(
+        $attr.class$("draw-error"),
+        listPrepend($attr.attribute("role", "status"), $List$Empty$const),
+      ),
       listPrepend($html.text(message), $List$Empty$const),
     );
   }
@@ -707,11 +713,17 @@ function view_reveal_code(model) {
       listPrepend(
         $attr.class$("icon-btn reveal-code"),
         listPrepend(
-          $attr.attribute("title", "Show code"),
-          listPrepend($event.on_click(Msg$ToggleCode$const), $List$Empty$const),
+          $attr.attribute("type", "button"),
+          listPrepend(
+            $attr.attribute("title", "Show code"),
+            listPrepend(
+              $event.on_click(Msg$ToggleCode$const),
+              $List$Empty$const,
+            ),
+          ),
         ),
       ),
-      listPrepend($html.text("⟩"), $List$Empty$const),
+      listPrepend($html.text("Code"), $List$Empty$const),
     );
   }
 }
@@ -730,10 +742,39 @@ function view_anim(model) {
               $html.canvas(
                 listPrepend(
                   $attr.id("animation-canvas"),
-                  listPrepend($attr.class$("canvas"), $List$Empty$const),
+                  listPrepend(
+                    $attr.class$("canvas"),
+                    listPrepend(
+                      $attr.attribute("tabindex", "0"),
+                      listPrepend(
+                        $attr.attribute("aria-label", "Drawing"),
+                        listPrepend(
+                          $attr.attribute("aria-describedby", "drawing-help"),
+                          $List$Empty$const,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              $List$Empty$const,
+              listPrepend(
+                $html.p(
+                  listPrepend(
+                    $attr.id("drawing-help"),
+                    listPrepend(
+                      $attr.class$("visually-hidden"),
+                      $List$Empty$const,
+                    ),
+                  ),
+                  listPrepend(
+                    $html.text(
+                      "Drag to turn, scroll to come closer, right-drag to slide, Home or double-click to restore the view.",
+                    ),
+                    $List$Empty$const,
+                  ),
+                ),
+                $List$Empty$const,
+              ),
             ),
           ),
         ),
@@ -772,15 +813,15 @@ export function main() {
       "let_assert",
       FILEPATH,
       "app",
-      459,
+      477,
       "main",
       "Pattern match failed, no pattern matched the value.",
       {
         value: $,
-        start: 13872,
-        end: 13921,
-        pattern_start: 13883,
-        pattern_end: 13888
+        start: 14434,
+        end: 14483,
+        pattern_start: 14445,
+        pattern_end: 14450
       }
     )
   }

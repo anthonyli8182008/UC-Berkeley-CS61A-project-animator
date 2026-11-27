@@ -1,7 +1,20 @@
-/* All styling for the Animator app. Its code only attaches class names. */
+/* All styling for the Animator app. Its code only attaches class names.
+   One dark room: the page, the column, the editor, and the sheet share a ground.
+   The control band is the one lighter strip. Text is one color. */
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
-html, body { width: 100%; height: 100%; overflow: hidden; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #240d00;
+  color: #a7a49e;
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+}
 
 /* ── Layout: two columns ─────────────────────────────────────────────────── */
 
@@ -9,43 +22,58 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
   display: flex;
   width: 100vw;
   height: 100vh;
-  background: #1a1a2e;
-  color: #d4c5a0;
+  background: #240d00;
+  color: #a7a49e;
   font-family: system-ui, sans-serif;
   font-size: 14px;
+  font-weight: 400;
 }
 
-/* Left column: the code editor. */
+/* Left column: the code editor. 34vw, never a peer of the sheet. */
 .code-col {
-  width: 42%;
+  width: 34vw;
   min-width: 320px;
-  max-width: 720px;
+  max-width: 480px;
   flex-shrink: 0;
   display: flex;
-  border-right: 1px solid #3a3a5e;
-  background: #0f0f1e;
+  background: #240d00;
 }
 
 /* The code column stays in the DOM when collapsed, so CodeMirror keeps its
    state; hiding it gives the right column the full width. */
 .app.code-hidden .code-col { display: none; }
 
-/* A small emoji button (the code pane's collapse toggle, and the playback
-   controls once they exist). */
+/* Transport buttons, the Code button, and the control that closes the column.
+   Inactive: weight 400 and a 1px border. The active transport button adds
+   weight and a 2px border. Reset is never given the active class. */
 .icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #2a2a4a;
-  color: #d4c5a0;
-  border: 1px solid #4a4a8a;
-  border-radius: 4px;
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  background: #4f2400;
+  color: #a7a49e;
+  border: 1px solid #a7a49e;
+  border-radius: 0;
   cursor: pointer;
+  font-family: system-ui, sans-serif;
   font-size: 14px;
-  line-height: 1;
-  padding: 5px 8px;
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: nowrap;
 }
-.icon-btn:hover { background: #3a3a5e; }
+.icon-btn:hover { background: #592a00; }
+
+.icon-btn.is-active {
+  background: #4f2400;
+  border: 2px solid #a7a49e;
+  color: #a7a49e;
+  font-weight: 600;
+}
+.icon-btn.is-active:hover { background: #592a00; }
 
 /* ── Code panel (left column) ───────────────────────────────────────────── */
 
@@ -55,6 +83,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background: #240d00;
 }
 .code-header {
   display: flex;
@@ -62,14 +91,27 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
   justify-content: space-between;
   gap: 12px;
   padding: 10px 14px;
-  background: #1a1a3e;
-  border-bottom: 1px solid #3a3a5e;
+  background: #240d00;
+}
+.code-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 .code-title {
-  color: #e8d8b0;
-  font-family: 'Georgia', serif;
-  font-size: 16px;
-  letter-spacing: 1px;
+  color: #a7a49e;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.code-hint {
+  color: #a7a49e;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
 }
 
 /* Wrapper holding the editor. */
@@ -78,6 +120,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
   min-height: 0;
   position: relative;
   display: flex;
+  background: #240d00;
 }
 /* CodeMirror mount node: grows to fill the panel. */
 .code-editor {
@@ -85,38 +128,41 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
   min-height: 0;
   display: flex;
   overflow: hidden;
-  background: #0d0d1a;
+  background: #240d00;
 }
 .code-editor .cm-editor { width: 100%; height: 100%; }
+.code-editor .cm-scroller { scrollbar-color: #a7a49e #240d00; }
 
 /* Collapsible reference of the built-ins available to draw functions. */
 .reference {
-  margin: 8px 14px 0;
-  border: 1px solid #3a3a5e;
-  border-radius: 4px;
-  background: #0d0d1a;
+  margin: 8px 14px 12px;
+  border: 1px solid #441e00;
+  border-radius: 0;
+  background: #240d00;
   overflow: hidden;
 }
 .reference-summary {
-  padding: 6px 12px;
+  padding: 8px 12px;
   cursor: pointer;
-  color: #b8a888;
-  font-family: monospace;
-  font-size: 12px;
+  color: #a7a49e;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
   user-select: none;
 }
-.reference-summary:hover { color: #e8d8b0; }
+.reference-summary:hover { background: #441e00; }
 .reference-body {
   padding: 4px 12px 10px;
-  border-top: 1px solid #3a3a5e;
+  border-top: 1px solid #441e00;
 }
 .reference-group { margin-top: 8px; }
 .reference-group-title {
-  color: #8a8aca;
-  font-family: monospace;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  color: #a7a49e;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
   margin-bottom: 4px;
 }
 .reference-row {
@@ -127,27 +173,34 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
   padding: 1px 0;
 }
 .reference-sig {
-  color: #89ddff;
-  font-family: monospace;
-  font-size: 12px;
+  color: #a7a49e;
+  font-family: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, monospace;
+  font-size: 13px;
   white-space: pre;
 }
-.reference-desc { color: #6a7a8a; font-size: 11px; }
+.reference-desc {
+  color: #a7a49e;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+}
 
 /* ── Animation area (right column) ──────────────────────────────────────── */
 
-/* The right column: the square canvas above, the control panel along the bottom. */
+/* The right column: the square canvas above, the control panel along the bottom.
+   The panel does not shrink and does not cover the square; a short window
+   shrinks the canvas area first. */
 .anim-col {
   flex: 1;
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: #0a0a14;
+  background: #240d00;
 }
 
 .canvas-area {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -155,11 +208,15 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #0a0a14;
+  /* Room for the 2px focus ring, offset 2px, so the square's edge does not clip it.
+     The padding is the same ground as the page, so the sheet still has no frame. */
+  padding: 6px;
+  background: #240d00;
   container-type: size;
 }
 
-/* A parse or evaluation error, overlaid so the canvas keeps its square. */
+/* A parse or evaluation error, overlaid so the canvas keeps its square.
+   Text on the active-line ground, with the only red reserved for the border. */
 .draw-error {
   position: absolute;
   top: 12px;
@@ -170,17 +227,19 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
   z-index: 9;
   margin: 0;
   padding: 10px 12px;
-  background: rgba(42, 16, 28, 0.94);
-  border: 1px solid #8a4060;
-  border-radius: 6px;
-  color: #ffb4c8;
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 12px;
+  background: #3a1900;
+  border: 1px solid #e25c4a;
+  border-radius: 0;
+  color: #a7a49e;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
   line-height: 1.45;
   white-space: pre-wrap;
   word-break: break-word;
 }
-.app.code-hidden .draw-error { left: 52px; }
+/* The Code button sits at the top left while the column is hidden. */
+.app.code-hidden .draw-error { left: 108px; }
 
 /* Button that reveals the code column again when it is hidden. */
 .reveal-code {
@@ -195,6 +254,21 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
 .canvas {
   width: min(100cqw, 100cqh);
   height: min(100cqw, 100cqh);
+  background: #240d00;
+}
+
+/* The full pointer map. Present for assistive technology, not drawn on the sheet. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ── Control panel (bottom of the right column) ─────────────────────────── */
@@ -204,36 +278,38 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  justify-content: flex-end;
   gap: 12px 16px;
   padding: 12px 16px;
-  background: #12122a;
-  border-top: 1px solid #3a3a5e;
+  background: #441e00;
+  color: #a7a49e;
 }
 
-.control-title {
-  margin-right: auto;
+.turn-hint {
+  flex: 1 1 16rem;
   align-self: center;
-  color: #e8d8b0;
-  font-family: Georgia, serif;
-  font-size: 15px;
-  letter-spacing: 0.06em;
+  margin: 0;
+  color: #a7a49e;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
 }
 
 .control-field {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  color: #b8a888;
-  font-family: monospace;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  color: #a7a49e;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .control-field input[type="range"] {
   width: 148px;
-  accent-color: #c792ea;
+  accent-color: #a7a49e;
   cursor: pointer;
 }
 
@@ -241,25 +317,40 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
 
 .drawing-select {
   width: 100%;
-  padding: 5px 8px;
-  background: #0d0d1a;
-  color: #e8d8b0;
-  border: 1px solid #4a4a8a;
-  border-radius: 4px;
+  min-height: 44px;
+  padding: 8px 10px;
+  background: #4f2400;
+  color: #a7a49e;
+  border: 1px solid #a7a49e;
+  border-radius: 0;
   font-family: system-ui, sans-serif;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 400;
   text-transform: none;
   letter-spacing: 0;
 }
+.drawing-select:hover { background: #592a00; }
 
 .control-actions {
   display: flex;
   gap: 8px;
 }
 
-.icon-btn.is-active {
-  background: #3a3a6a;
-  border-color: #c792ea;
-  color: #fff;
+/* The ring is absent until focus moves by keyboard. No glow. */
+button:focus,
+select:focus,
+input:focus,
+canvas:focus,
+summary:focus {
+  outline: none;
 }
 
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+canvas:focus-visible,
+summary:focus-visible,
+.code-editor .cm-editor:has(:focus-visible) {
+  outline: 2px solid #f3efe6;
+  outline-offset: 2px;
+}

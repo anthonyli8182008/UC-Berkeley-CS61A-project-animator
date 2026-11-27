@@ -31,11 +31,18 @@ pub fn mount(text: String, on_change: fn(String) -> msg) -> Effect(msg) {
 pub fn view_panel(on_collapse: msg) -> Element(msg) {
   html.div([attr.class("code-panel")], [
     html.div([attr.class("code-header")], [
-      html.span([attr.class("code-title")], [html.text("draw code")]),
+      html.div([attr.class("code-heading")], [
+        html.span([attr.class("code-title")], [html.text("Drawing code")]),
+        html.p([attr.class("code-hint")], [
+          html.text("Tab indents. Escape leaves the editor."),
+        ]),
+      ]),
       html.button(
         [
           attr.class("icon-btn"),
+          attr.attribute("type", "button"),
           attr.attribute("title", "Hide code"),
+          attr.attribute("aria-label", "Hide code"),
           event.on_click(on_collapse),
         ],
         [html.text("⟨")],

@@ -48,7 +48,7 @@ const speed_max = 2.0
 
 const normal_speed = 1.0
 
-const path_color = "#e8d8b0"
+const path_color = "#ff8300"
 
 const new_drawing_source =
   "fn draw(shape_slider: Int) -> List(Path) {
@@ -99,7 +99,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
   #(
     Model(
       source: source,
-      code_open: True,
+      code_open: False,
       output: "",
       shape_slider: shape_min,
       speed: normal_speed,
@@ -306,7 +306,18 @@ fn view_anim(model: Model) -> Element(Msg) {
       html.canvas([
         attr.id("animation-canvas"),
         attr.class("canvas"),
+        attr.attribute("tabindex", "0"),
+        attr.attribute("aria-label", "Drawing"),
+        attr.attribute("aria-describedby", "drawing-help"),
       ]),
+      html.p(
+        [attr.id("drawing-help"), attr.class("visually-hidden")],
+        [
+          html.text(
+            "Drag to turn, scroll to come closer, right-drag to slide, Home or double-click to restore the view.",
+          ),
+        ],
+      ),
     ]),
     view_controls(model),
   ])
@@ -315,7 +326,11 @@ fn view_anim(model: Model) -> Element(Msg) {
 fn view_error(model: Model) -> Element(Msg) {
   case model.output {
     "" -> element.none()
-    message -> html.pre([attr.class("draw-error")], [html.text(message)])
+    message ->
+      html.pre(
+        [attr.class("draw-error"), attr.attribute("role", "status")],
+        [html.text(message)],
+      )
   }
 }
 
@@ -329,17 +344,20 @@ fn view_reveal_code(model: Model) -> Element(Msg) {
       html.button(
         [
           attr.class("icon-btn reveal-code"),
+          attr.attribute("type", "button"),
           attr.attribute("title", "Show code"),
           event.on_click(ToggleCode),
         ],
-        [html.text("⟩")],
+        [html.text("Code")],
       )
   }
 }
 
 fn view_controls(model: Model) -> Element(Msg) {
   html.div([attr.class("control-panel")], [
-    html.span([attr.class("control-title")], [html.text("Control Panel")]),
+    html.p([attr.class("turn-hint")], [
+      html.text("Drag to turn the sheet. Scroll to move in or out."),
+    ]),
     view_drawing_menu(model),
     slider(
       label: "Shape " <> int.to_string(model.shape_slider),

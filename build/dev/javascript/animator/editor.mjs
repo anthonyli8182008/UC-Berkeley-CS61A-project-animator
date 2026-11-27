@@ -189,17 +189,41 @@ export function view_panel(on_collapse) {
       $html.div(
         listPrepend($attr.class$("code-header"), $List$Empty$const),
         listPrepend(
-          $html.span(
-            listPrepend($attr.class$("code-title"), $List$Empty$const),
-            listPrepend($html.text("draw code"), $List$Empty$const),
+          $html.div(
+            listPrepend($attr.class$("code-heading"), $List$Empty$const),
+            listPrepend(
+              $html.span(
+                listPrepend($attr.class$("code-title"), $List$Empty$const),
+                listPrepend($html.text("Drawing code"), $List$Empty$const),
+              ),
+              listPrepend(
+                $html.p(
+                  listPrepend($attr.class$("code-hint"), $List$Empty$const),
+                  listPrepend(
+                    $html.text("Tab indents. Escape leaves the editor."),
+                    $List$Empty$const,
+                  ),
+                ),
+                $List$Empty$const,
+              ),
+            ),
           ),
           listPrepend(
             $html.button(
               listPrepend(
                 $attr.class$("icon-btn"),
                 listPrepend(
-                  $attr.attribute("title", "Hide code"),
-                  listPrepend($event.on_click(on_collapse), $List$Empty$const),
+                  $attr.attribute("type", "button"),
+                  listPrepend(
+                    $attr.attribute("title", "Hide code"),
+                    listPrepend(
+                      $attr.attribute("aria-label", "Hide code"),
+                      listPrepend(
+                        $event.on_click(on_collapse),
+                        $List$Empty$const,
+                      ),
+                    ),
+                  ),
                 ),
               ),
               listPrepend($html.text("⟨"), $List$Empty$const),

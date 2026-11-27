@@ -60,39 +60,52 @@ function loadCodeMirror() {
     import(`https://esm.sh/@lezer/highlight@1`),
   ]).then(([view, state, commands, language, autocomplete, highlight]) => {
     const { tags: t } = highlight;
+    const ink = "#a7a49e";
     const theme = view.EditorView.theme(
       {
-        "&": { color: "#d4c5a0", backgroundColor: "#0d0d1a", height: "100%" },
+        "&": { color: ink, backgroundColor: "#240d00", height: "100%" },
         ".cm-content": {
-          fontFamily: "monospace",
+          fontFamily:
+            'ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, monospace',
           fontSize: "13px",
           padding: "16px 0",
+          caretColor: ink,
         },
         ".cm-gutters": {
-          backgroundColor: "#0d0d1a",
-          color: "#3a3a5e",
+          backgroundColor: "#240d00",
+          color: ink,
           border: "none",
+          fontFamily:
+            'ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, monospace',
+          fontSize: "13px",
         },
-        ".cm-activeLine": { backgroundColor: "#16162c" },
-        ".cm-activeLineGutter": { backgroundColor: "#16162c" },
-        "&.cm-focused .cm-matchingBracket": {
-          backgroundColor: "#2a4a3a",
-          color: "#fff",
+        ".cm-activeLine": { backgroundColor: "#3a1900" },
+        ".cm-activeLineGutter": { backgroundColor: "#3a1900" },
+        "&.cm-focused .cm-matchingBracket": { backgroundColor: "#441e00" },
+        ".cm-scroller": {
+          overflow: "auto",
+          outline: "none",
+          scrollbarColor: "#a7a49e #240d00",
         },
-        ".cm-scroller": { overflow: "auto" },
-        "&.cm-focused": { outline: "1px solid #6a6aaa" },
+        // The page draws the ring on keyboard focus. This replaces the old
+        // 1px #6a6aaa outline, including for a click, which shows no ring.
+        "&.cm-focused": { outline: "none" },
+        "&:has(:focus-visible)": {
+          outline: "2px solid #f3efe6",
+          outlineOffset: "2px",
+        },
       },
       { dark: true },
     );
     const highlightStyle = language.HighlightStyle.define([
-      { tag: t.keyword, color: "#c792ea" },
-      { tag: t.comment, color: "#6a7a6a", fontStyle: "italic" },
-      { tag: t.string, color: "#c3e88d" },
-      { tag: t.number, color: "#f78c6c" },
-      { tag: [t.atom, t.bool], color: "#82aaff" },
-      { tag: t.typeName, color: "#ffcb6b" },
-      { tag: t.variableName, color: "#d4c5a0" },
-      { tag: t.operator, color: "#89ddff" },
+      { tag: t.keyword, color: ink },
+      { tag: t.comment, color: ink, fontStyle: "italic" },
+      { tag: t.string, color: ink },
+      { tag: t.number, color: ink },
+      { tag: [t.atom, t.bool], color: ink },
+      { tag: t.typeName, color: ink },
+      { tag: t.variableName, color: ink },
+      { tag: t.operator, color: ink },
     ]);
     const gleam = defineGleam(language.StreamLanguage);
 
@@ -115,6 +128,14 @@ function loadCodeMirror() {
           language.syntaxHighlighting(highlightStyle),
           gleam,
           view.keymap.of([
+            // Runs only while the editor is focused, so Escape elsewhere is left alone.
+            {
+              key: "Escape",
+              run(view) {
+                view.contentDOM.blur();
+                return true;
+              },
+            },
             ...autocomplete.closeBracketsKeymap,
             ...commands.defaultKeymap,
             ...commands.historyKeymap,
