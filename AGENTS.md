@@ -54,9 +54,12 @@ These are the product's own rules. A visual change does not get to break them.
   `data-test-id="shape-slider"`, `data-test-id="speed-slider"`, and
   `<select data-test-id="drawing-select">`.
 - Playback starts at speed 1 and holds on the last frame. It does not loop back to empty.
-- The clock resets to 0 only when the user clicks Reset. Changing the code or the shape
-  slider replaces the drawing and does not restart the clock. Reset does not have to
-  move the camera.
+- The clock resets to 0 when the user clicks Reset, and when a different drawing is
+  opened from the menu, including one just named. Opening a drawing plays it from the
+  start. A positive speed slider stays. A paused playback resumes at that speed. A
+  negative speed plays forward at the same pace, and a slider on 0 plays at 1.
+  Changing the code or the shape slider replaces the drawing and does not restart
+  the clock. Reset does not move the camera, and opening a drawing does not either.
 - The shape slider runs from 0 to 100, passes that integer straight to `draw`, replaces
   the drawing, and does not change the speed.
 - The speed slider runs from -2 to 2, calls `render.set_speed`, and does not replace the

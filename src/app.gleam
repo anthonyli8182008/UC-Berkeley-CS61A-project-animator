@@ -168,8 +168,8 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     ToggleCode -> #(Model(..model, code_open: !model.code_open), effect.none())
 
     // After each keystroke, save the text (even when it does not parse) and,
-    // when it runs, animate the paths it returns. The clock is left alone, so
-    // the drawing restarts only from the reset button.
+    // when it runs, animate the paths it returns. The clock is left alone.
+    // Opening another drawing is what restarts it, along with Reset.
     SetCode(text) -> {
       let library = data.write_open_source(model.library, text)
       let model = Model(..model, source: text, library: library)
@@ -214,22 +214,8 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         True -> #(Model(..model, menu_key: model.menu_key + 1), effect.none())
         False -> {
           let library = data.add_drawing(model.library, raw, new_drawing_source)
-          let model =
-            Model(
-              ..model,
-              library: library,
-              source: new_drawing_source,
-              menu_key: model.menu_key + 1,
-            )
-          let #(model, draw) = evaluated(model, new_drawing_source)
-          #(
-            model,
-            effect.batch([
-              persist(library),
-              editor.mount(new_drawing_source, SetCode),
-              draw,
-            ]),
-          )
+          let model = Model(..model, menu_key: model.menu_key + 1)
+          show_drawing(model, library, new_drawing_source)
         }
       }
 
@@ -259,19 +245,52 @@ fn open_drawing(model: Model, name: String) -> #(Model, Effect(Msg)) {
     False ->
       case data.drawing_source(model.library, name) {
         Error(Nil) -> #(model, effect.none())
-        Ok(source) -> {
-          let library = data.set_open(model.library, name)
-          let model = Model(..model, library: library, source: source)
-          let #(model, draw) = evaluated(model, source)
-          #(
-            model,
-            effect.batch([
-              persist(library),
-              editor.mount(source, SetCode),
-              draw,
-            ]),
-          )
-        }
+        Ok(source) -> show_drawing(model, data.set_open(model.library, name), source)
+      }
+  }
+}
+
+// Open source and, when it runs, play it from clock 0. A source that does not
+// run keeps the frame already on the sheet and leaves the clock where it is.
+fn show_drawing(
+  model: Model,
+  library: data.Library,
+  source: String,
+) -> #(Model, Effect(Msg)) {
+  let opened = Model(..model, library: library, source: source)
+  case run_source(opened.shape_slider, source) {
+    Error(msg) -> #(
+      Model(..opened, output: msg),
+      effect.batch([persist(library), editor.mount(source, SetCode)]),
+    )
+    Ok(paths) -> {
+      let rate = opening_rate(model.speed)
+      #(
+        Model(..opened, output: "", speed: rate, paused: False),
+        effect.batch([
+          persist(library),
+          editor.mount(source, SetCode),
+          effect.from(fn(_) {
+            render_paths(paths)
+            render.reset_clock()
+            render.set_speed(rate)
+          }),
+        ]),
+      )
+    }
+  }
+}
+
+// A positive slider speed is the rate the new drawing plays at. A negative
+// speed plays forward at the same pace, so the drawing runs from the start
+// instead of sitting on its first frame. Zero plays at normal speed.
+fn opening_rate(speed: Float) -> Float {
+  case speed >. 0.0 {
+    True -> speed
+    False ->
+      case speed == 0.0 {
+        True -> normal_speed
+        False -> float.absolute_value(speed)
       }
   }
 }

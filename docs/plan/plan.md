@@ -222,7 +222,7 @@ The clock is the one in `src/canvas.mjs` today, and this plan does not give it a
 - The rate starts at 1. The speed slider runs from −2 to 2. Negative rates rewind. The clock clamps at 0 and at `endClock`, the latest finish among the paths. An instant path finishes at its start. An empty path list does not define a finish, and time is unbounded, as it is now.
 - At the clamp the frame holds. It does not loop back to empty, and the heat term is zero, so the hold does not shimmer.
 - Pause sets the rate to 0 and does not move the speed slider. Play resumes at the slider’s rate. If the slider is sitting on 0, Play uses 1, which is the current behavior.
-- Reset is the only control that sets the clock to 0. It does not move the camera and does not rebuild the drawing.
+- Reset sets the clock to 0. It does not move the camera and does not rebuild the drawing. Choosing a different drawing in the menu also sets the clock to 0 and plays that drawing from the start. A positive speed stays. A paused playback resumes at that speed. A negative speed plays forward at the same pace, and a slider on 0 plays at 1. The camera stays where it is.
 - Changing the code or the shape slider replaces the paths and leaves both the clock and the camera where they are. A finished drawing, with the slider moved, shows the new shape complete, because the clock is already past the new `endClock` or clamps to it on the next frame. That is the current comment on `setDrawing`, and it stays.
 - The speed slider does not replace the drawing.
 
