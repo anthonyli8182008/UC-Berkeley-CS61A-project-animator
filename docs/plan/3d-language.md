@@ -34,13 +34,14 @@ If WebGL2 is missing, a wireframe is those same edges with `z` dropped, stroked 
 
 ## The examples
 
-`fan` stays the first drawing, and its source stays the fan. `square_spiral`, `string_art`, and `tree` stay lines. Three drawings are added after them:
+`fan` stays the first drawing, and its source stays the fan. `square_spiral`, `string_art`, and `tree` stay lines. Four drawings are added after them:
 
 - `sphere`. One wireframe ball at the origin, radius 150. The pen traces it over four seconds. The shape slider raises `detail`, from 16 meridians up to the cap of 48.
 - `box`. One wireframe box at the origin, wider than it is deep. The pen traces its twelve edges over 2.4 seconds. The shape slider raises its size.
 - `beacon`. A lighthouse: rocks, a stepped base and an oil house, an arched door, corner finials, a tapered octagonal shaft with windows and a ladder, a gallery and railing, a watch room, a glazed lantern and lens, an ogee dome and finial, and rays. The stone is a deep amber with a quiet halo. The windows, the lens, the lamp, and the rays are hotter, and the lamp is the brightest stroke. The shape slider raises the shaft, and the gallery, lantern, dome, and rays rise with it. The parts are traced in sequence over three and a half seconds, then the clock holds.
+- `outpost`. The corner nearest the camera is a grass field, and the outpost stands on it: a log cabin with a framed door and window, a porch and steps, rafters, a gable, and a stone chimney, plus a watchtower, a shed, a palisade, a lantern, crates, a jetty, and a campfire, with oaks around the field and a path to a lake. The field runs from under the cabin out to the stone. The other three corners are mountains shaped by three layers of Perlin noise. The land is contour strokes, because a face is never filled, and the strokes pack together on the steep ground so the wireframe reads as a mass. Snow hangs down from the peaks in tongues, and the stone shows between the tongues and below them. Streams run down the slopes into the lake. The cabin door and window, and the tower door and window, are openings cut into the solids. The grass is already there at the first frame. The stone rises, then the snow drips down from the peaks, the water draws downstream, then the trees and the outpost, and the moon is last, over about four seconds. Then the clock holds. The shape slider grows the branches, the pines, the shrubs, the flame, and the smoke.
 
-A saved library is not cleared. A stored drawing keeps its source, and the drawing that was open stays open. A built-in name that is not already in the library is appended, so these three can be opened without replacing anyone's source. That append is not written back until the library is saved for some other reason.
+A saved library is not cleared. A stored drawing keeps its source, and the drawing that was open stays open. A built-in name that is not already in the library is appended, so these can be opened without replacing anyone's source. That append is not written back until the library is saved for some other reason.
 
 ## Left as they are
 
