@@ -38,6 +38,15 @@
 // same fringe, and the same halo as a line. No face is filled. A drawing with
 // no wireframe never enters that pass, so a sheet of lines is unchanged.
 //
+// A wireframe fragment is depth-cued. Linear fog, with the room as the fog
+// color: the color moves toward the room by (far - z) / (far - near) along the
+// view, and the coverage stays. Scaling coverage instead piles a dense mesh
+// back up to a solid line. The near and far ends are the nearest and farthest
+// vertices of the whole drawing, so the clock does not move them. Within one
+// world unit of span there is nothing to cue. Lines are not cued. The cue is
+// off under prefers-reduced-transparency. Revealed edges are drawn far to
+// near, so a nearer stroke covers a crossing. The depth test stays off.
+//
 // Values cross the Gleam/JS boundary directly — no JSON: a Gleam record arrives
 // as an object with named fields, and a Gleam list is iterable.
 
@@ -703,6 +712,15 @@ const wireUniforms = {};
 const WIRE_STRIDE = 13;
 let wireData = new Float32Array(256 * WIRE_STRIDE);
 let wireCount = 0;
+// Depth cue for the open drawing. Near and far are eye distances along the
+// view, over every wire vertex, revealed or not. The cue is off when that
+// span is under one world unit, or when reduced transparency asks for a solid stroke.
+let depthNear = 0;
+let depthFar = 1;
+let depthCueOn = false;
+let wireOrder = [];
+let wireDepthKeys = new Float64Array(256);
+let wireScratch = new Float32Array(0);
 // Program-space edge floats packed for every wireframe. Past this, the rest
 // of the edges are left out so one drawing cannot allocate without bound.
 const MAX_WIRE_FLOATS = 250000 * 6;
@@ -1011,8 +1029,11 @@ function drawRibbonGeometry(viewProj, w, h, right, up, back, tanHalf, fringe, en
 // prefix of that list: every finished edge, then the current edge grown from
 // its first vertex toward its second. Pause holds the pen. Reverse walks it
 // back. The strokes are drawn into the same target as the sheet, with the
-// path's thickness, so they take the same lamp, fringe, and halo. No face is
-// filled. With no edges this pass returns before it touches any GL state.
+// path's thickness, so they take the same lamp, fringe, and halo. The color
+// then takes the linear depth cue, from the stroke's own color at the
+// drawing's nearest vertex to the room's color at its farthest. Coverage
+// stays. No face is filled. With no edges this pass returns before it touches
+// any GL state.
 
 const WIRE_VERT = `#version 300 es
 precision highp float;
@@ -1109,6 +1130,12 @@ uniform float uHeat;
 uniform vec3 uLamp;
 uniform float uEncode;
 uniform float uGlowPass;
+uniform vec3 uCamPos;
+uniform vec3 uCamBack;
+uniform vec3 uClear;
+uniform float uDepthNear;
+uniform float uDepthFar;
+uniform float uDepthCue;
 
 flat in vec3 fA;
 flat in vec3 fB;
@@ -1171,6 +1198,19 @@ void main() {
   float heat = mix(fHeat0, fHeat1, param);
   vec3 lit = fColor + vec3(uHeat) * heat;
   if (uGlowPass > 0.5) lit *= fGlow;
+  // Linear depth cue. z grows away from the eye along the view. At the
+  // drawing's nearest vertex the factor is 1; at the farthest it is 0.
+  // The color moves toward the room. Coverage stays, so piled edges do not
+  // add back up to a solid stroke. The glow pass only scales: baking the room
+  // into that image would blur a haze around the far strokes.
+  float cue = 1.0;
+  if (uDepthCue > 0.5) {
+    vec3 at = mix(fA, fB, param);
+    float z = dot(uCamPos - at, uCamBack);
+    cue = clamp((uDepthFar - z) / (uDepthFar - uDepthNear), 0.0, 1.0);
+    if (uGlowPass > 0.5) lit *= cue;
+    else lit = mix(uClear, lit, cue);
+  }
   float a = cov * alpha;
   if (uEncode > 0.5) {
     fragColor = vec4(encodeSrgb(shoulder(lit)) * a, a);
@@ -1208,6 +1248,7 @@ function createWireResources() {
   for (const name of [
     "uViewProj", "uViewport", "uFringePx", "uCamRight", "uCamBack",
     "uHeat", "uLamp", "uEncode", "uGlowPass",
+    "uCamPos", "uClear", "uDepthNear", "uDepthFar", "uDepthCue",
   ]) {
     wireUniforms[name] = gl.getUniformLocation(wireProgram, name);
   }
@@ -1229,6 +1270,11 @@ function drawWires(viewProj, w, h, right, back, fringe, encode, glowPass, should
   gl.uniform1f(wireUniforms.uFringePx, fringe);
   gl.uniform3f(wireUniforms.uCamRight, right[0], right[1], right[2]);
   gl.uniform3f(wireUniforms.uCamBack, back[0], back[1], back[2]);
+  gl.uniform3f(wireUniforms.uCamPos, camPos[0], camPos[1], camPos[2]);
+  gl.uniform3f(wireUniforms.uClear, CLEAR_LINEAR[0], CLEAR_LINEAR[1], CLEAR_LINEAR[2]);
+  gl.uniform1f(wireUniforms.uDepthNear, depthNear);
+  gl.uniform1f(wireUniforms.uDepthFar, depthFar);
+  gl.uniform1f(wireUniforms.uDepthCue, depthCueOn ? 1 : 0);
   gl.uniform1f(wireUniforms.uHeat, heatExcess);
   gl.uniform3f(wireUniforms.uLamp, shoulder[0], shoulder[1], shoulder[2]);
   gl.uniform1f(wireUniforms.uEncode, encode);
@@ -1545,6 +1591,75 @@ function buildSegments() {
     if (clock < w.start) continue;
     appendWire(w, penU(w));
   }
+  const { back } = basis(camPos, camTarget);
+  measureWireDepth(back);
+  if (depthCueOn) sortWiresFarToNear(back);
+}
+
+// Eye distance along the view. back points from the target toward the camera,
+// so a farther point has a larger value. Program y grows downward.
+function eyeDepth(x, programY, z, back) {
+  const y = -programY;
+  return (
+    (camPos[0] - x) * back[0] +
+    (camPos[1] - y) * back[1] +
+    (camPos[2] - z) * back[2]
+  );
+}
+
+// The cue's two ends are the whole drawing. A span under one world unit is a
+// flat drawing, and the strokes stay covered. Reduced transparency keeps them
+// solid too.
+function measureWireDepth(back) {
+  depthCueOn = false;
+  depthNear = 0;
+  depthFar = 1;
+  if (reduceTransparency || !drawing || !drawing.wires) return;
+  let near = Infinity;
+  let far = -Infinity;
+  let count = 0;
+  for (const w of drawing.wires) {
+    const pts = w.pts;
+    for (let i = 0; i + 2 < pts.length; i += 3) {
+      const d = eyeDepth(pts[i], pts[i + 1], pts[i + 2], back);
+      if (d < near) near = d;
+      if (d > far) far = d;
+      count += 1;
+    }
+  }
+  if (count < 2 || !(far - near > 1)) return;
+  depthNear = near;
+  depthFar = far;
+  depthCueOn = true;
+}
+
+// Farther edges first, so a nearer stroke covers a crossing. Equal depths keep
+// the order the pen revealed them in.
+function sortWiresFarToNear(back) {
+  const n = wireCount;
+  if (n < 2) return;
+  if (wireDepthKeys.length < n) wireDepthKeys = new Float64Array(n);
+  if (wireOrder.length !== n) wireOrder = new Array(n);
+  if (wireScratch.length < n * WIRE_STRIDE) {
+    wireScratch = new Float32Array(n * WIRE_STRIDE);
+  }
+  for (let i = 0; i < n; i++) {
+    wireOrder[i] = i;
+    const o = i * WIRE_STRIDE;
+    const mx = (wireData[o] + wireData[o + 3]) * 0.5;
+    const my = (wireData[o + 1] + wireData[o + 4]) * 0.5;
+    const mz = (wireData[o + 2] + wireData[o + 5]) * 0.5;
+    wireDepthKeys[i] =
+      (camPos[0] - mx) * back[0] +
+      (camPos[1] - my) * back[1] +
+      (camPos[2] - mz) * back[2];
+  }
+  wireOrder.sort((a, b) => wireDepthKeys[b] - wireDepthKeys[a]);
+  for (let i = 0; i < n; i++) {
+    const from = wireOrder[i] * WIRE_STRIDE;
+    wireScratch.set(wireData.subarray(from, from + WIRE_STRIDE), i * WIRE_STRIDE);
+  }
+  wireData.set(wireScratch.subarray(0, n * WIRE_STRIDE));
 }
 
 // Heat is 1 at a point revealed this instant and 0 five tenths later.
