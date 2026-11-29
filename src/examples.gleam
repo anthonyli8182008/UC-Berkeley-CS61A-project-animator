@@ -6434,9 +6434,7 @@ fn sky(sprout: Int) -> List(Path) {
   ),
   #(
     "car",
-    "// Family sedan, from the CC0 mesh at tevy.dev/models/family-sedan (v1, LOD2).
-// Each triangle is a stroke in its material color. The shape slider lightens the paint.
-fn draw(shape_slider: Int) -> List(Path) {
+    "fn draw(shape_slider: Int) -> List(Path) {
   let red = 93 + shape_slider
   let green = 121 + shape_slider
   let blue = 155 + shape_slider

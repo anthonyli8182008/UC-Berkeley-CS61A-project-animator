@@ -124,7 +124,7 @@ Vignette, film grain, chromatic aberration, depth of field, ambient occlusion, s
 
 ### Black, white, and gray
 
-The page, the controls, and an unpainted drawing are black, white, and gray. No hue is part of the chrome, and the default ink is not a hue either. `Paint` still carries its own red, green, and blue, so a drawing can leave the palette on purpose. The clear color is black, the same hex as the page and the canvas background.
+The page, the controls, and an unpainted drawing are black, white, and gray. No hue is part of the chrome, and the default ink is not a hue either. `Paint` still carries its own red, green, and blue, so a drawing can leave the palette on purpose. The clear color is black, the same hex as the page and the canvas background. The draw code is the exception: its tokens use the three hues in the editor section, and only there.
 
 `path_color` is `#ffffff`. A path that is not a `Paint` is that white. The shoulder for that ink is white, so light above white clamps back to white. A painted drawing still shoulders against white, which leaves its chosen color alone. The contrast figures are in `docs/research/grayscale.md`.
 
@@ -169,12 +169,12 @@ The page background is `#000000`, so a late first frame is never a white canvas.
 
 ### Type
 
-Two families. The interface face has three sizes. Labels and code stay one color; sentences that are not controls are one step quieter.
+Two families. The interface face has three sizes. Labels stay one color; sentences that are not controls are one step quieter. The program in the editor uses the token colors in the editor section.
 
 - The column title is `system-ui` at 16 px, weight 600, color `#e8e8e8`.
 - Labels and controls are `system-ui` at 14 px, weight 500, color `#e8e8e8`. Fourteen is large enough that 4.5:1 applies in full. Weight 500 is Medium. The active transport label is weight 600. Eleven-pixel uppercase monospace does not survive the contrast test and spends contrast on the chrome.
 - The turn sentence, the editor hint, and built-in descriptions are `system-ui` at 13 px, weight 400, color `#9a9a9a`, line height 1.45. Thirteen is the macOS default.
-- The program, and any literal signature in the built-ins list, is `ui-monospace` at 13 px, in `#e8e8e8`. Comments are `#9a9a9a` in italic. Slider readouts use tabular figures.
+- The program is `ui-monospace` at 13 px. Names and operators are `#e8e8e8`. The other token colors are in the editor section. A literal signature in the built-ins list stays `#e8e8e8`. Comments are `#9a9a9a` in italic. Slider readouts use tabular figures.
 
 Georgia, uppercase labels, and tracked small caps leave. They are a second and a third voice beside the sheet. The visible title “Control Panel” leaves with them. Every control already has its own name — Drawing, Shape, Speed, Play, Pause, Reset — and a heading that repeats “controls” is a second subject in the band under the lamp.
 
@@ -195,9 +195,16 @@ The select stays in the page, with `data-test-id="drawing-select"`, so a test ca
 
 ### The editor, as an instrument
 
-The editor’s ground is `#000000`, the same ground as the sheet. The text is `#e8e8e8`, 17.14:1 on that ground. The active line is `#161616`, and the code on it is 14.77:1. Line numbers and the gutter text are `#e8e8e8`. The gutter background matches the editor.
+The editor’s ground is `#000000`, the same ground as the sheet. Names, operators, line numbers, and the gutter text are `#e8e8e8`, 17.14:1 on that ground. The active line is `#161616`, and that same ink on it is 14.77:1. The gutter background matches the editor.
 
-Keywords stay `#e8e8e8`. Comments are `#9a9a9a` in italic. The column starts closed.
+The other tokens are how the drawing language is told apart. Each one clears 4.5:1 on the ground and on the active line. The figures are in `docs/research/code-color.md`.
+
+- Language words, including `fn`, `let`, `case`, `True`, and `False`, are `#9dc1ff`.
+- Shape and type names, including `Point`, `Path`, and `Paint`, are `#f0c48a`.
+- Numbers and strings are `#d4c2f5`.
+- Comments are `#9a9a9a` in italic.
+
+The column starts closed.
 
 Matching brackets are a background of `#242424` with the code color left as is. The editor’s focus outline is the same 2 px white as the rest of the page.
 
@@ -205,7 +212,9 @@ Matching brackets are a background of `#242424` with the code color left as is. 
 
 A failed edit keeps the last good frame, because a failure already skips `set_drawing` and the loop keeps drawing what it has. The message stays on the top edge of the canvas area, inset so the reveal button does not cover it, including the extra left inset when the code column is hidden.
 
-The message is `#e8e8e8` on `#161616`, with a 1 px white border. The words are 14.77:1. The border is white, so the page stays inside black, white, and gray. It is absent whenever the drawing evaluates. The text of the message remains the diagnostic the app already produces, in ordinary language, without a second invented scolding. The element is a status: assistive technology can announce it, and focus stays in the editor. The person is already at the source of the error.
+The message is `#e8e8e8` on `#161616`, with a 1 px white border. The words are 14.77:1. The border is white, so the page stays inside black, white, and gray. It is absent whenever the drawing evaluates. The text of the message remains the diagnostic the app already produces, in ordinary language, without a second invented scolding. A syntax failure names the token that stopped the parse, as in `Unexpected }`. The element is a status: assistive technology can announce it, and focus stays in the editor.
+
+The same sentence is repeated under the line it names, in the interface face at 13 px, `#e8e8e8` on the editor ground. The code that sentence is about is underlined with a white wave, 21:1 on the ground. When the sentence names a variable, a function, or the unexpected token, the wave sits under that token. Otherwise it sits under the line’s code. A sentence with no line, such as a drawing that is too large, is the sentence under the first line, with no wave. The tip is absent whenever the drawing evaluates.
 
 An empty drawing is an empty sheet. The camera still turns. The clock runs, and there is nothing to reveal. No placeholder illustration, and no ground grid, is added.
 
@@ -243,7 +252,7 @@ These are the parts of the repository the design touches. The order is not a bui
 - `animator.css` holds the room, the type, the column widths, the closed-column rule, the control band, the focus outline, `color-scheme: dark`, and the reduced-motion and reduced-transparency presentation that CSS can see. The canvas bitmap’s own halo and heat are not CSS.
 - `src/app.gleam` holds `path_color`, the visible wording of labels, the code-column title, the turn sentence, the initial closed column, the reveal control’s label, the status role on the error, and the canvas’s name and hidden description. Escape’s place in the page is only that the view marks the editor region. Slider limits, `parse_rate`, and the test ids stay.
 - `src/examples.gleam` holds the fan’s timing only. The first path is instant. The later paths stay on 0 to 30. The name `fan` and the coordinates stay. The other examples stay.
-- `src/editor_ffi.mjs` holds the theme colors, the focus outline, and Escape blurring the editor. Tab continues to indent.
+- `src/editor_ffi.mjs` holds the theme colors, the token colors, the fault underline and the tip under it, the focus outline, and Escape blurring the editor. Tab continues to indent.
 
 Untouched by this picture: `test/`, the fields of `Point`, `Line`, and `Path`, and the evaluation core of `src/evaluator.gleam` (`eval`, `apply`, and the pattern match that implements them). This picture adds no `Shape` variant and does not recolor a line. The ink is one color, and the interactive view is the camera. Solid shapes are a later language, `docs/plan/3d-language.md`. They are variants, landed together in `src/shape.gleam`, the constructors list, `src/drawing.gleam`, and `src/render.gleam`. They do not move this fan off the sheet.
 

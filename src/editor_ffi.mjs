@@ -16,6 +16,19 @@ let cmView = null; // the live EditorView, or null when no editor is mounted
 let cmOnChange = null; // Gleam callback: receives the document text on every edit
 let cmModulePromise = null; // cached import of the CodeMirror bundle
 let cmObserver = null; // watches the page for a replaced mount node (see reattachEditor)
+let pendingFault = ""; // the diagnostic to show once the editor exists
+let faultDispatch = null; // applies pendingFault to the live editor
+
+// A white wave under the fault. It sits in the line's padding, on the black
+// ground, so it stays visible under a light token. Contrast is in
+// docs/research/code-color.md.
+function faultWave() {
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="6" height="3" viewBox="0 0 6 3">` +
+    `<path d="M0 2.2 Q1.5 0.4 3 2.2 T6 2.2" fill="none" stroke="#ffffff" stroke-width="0.9"/>` +
+    `</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
 
 // Lezer highlight-tag → token-name mapping for our hand-written Gleam tokenizer.
 // (The grammar itself is small enough that a StreamLanguage tokenizer is simpler
@@ -61,6 +74,12 @@ function loadCodeMirror() {
   ]).then(([view, state, commands, language, autocomplete, highlight]) => {
     const { tags: t } = highlight;
     const ink = "#e8e8e8";
+    // Language words, shape names, and literals. Names and operators stay ink.
+    // The ratios on #000000 and on the active line #161616 are in
+    // docs/research/code-color.md.
+    const grammar = "#9dc1ff";
+    const shape = "#f0c48a";
+    const literal = "#d4c2f5";
     const theme = view.EditorView.theme(
       {
         "&": { color: ink, backgroundColor: "#000000", height: "100%" },
@@ -94,19 +113,106 @@ function loadCodeMirror() {
           outline: "2px solid #ffffff",
           outlineOffset: "2px",
         },
+        ".cm-fault": {
+          backgroundImage: faultWave(),
+          backgroundRepeat: "repeat-x",
+          backgroundPosition: "left bottom",
+          paddingBottom: "2px",
+        },
+        ".cm-fault-tip": {
+          color: ink,
+          fontFamily: 'system-ui, "Segoe UI", sans-serif',
+          fontSize: "13px",
+          fontWeight: "400",
+          fontStyle: "normal",
+          lineHeight: "1.45",
+          padding: "1px 12px 8px 0",
+          whiteSpace: "pre-wrap",
+          overflowWrap: "anywhere",
+        },
       },
       { dark: true },
     );
     const highlightStyle = language.HighlightStyle.define([
-      { tag: t.keyword, color: ink },
+      { tag: t.keyword, color: grammar },
+      { tag: [t.atom, t.bool, t.null], color: grammar },
       { tag: t.comment, color: "#9a9a9a", fontStyle: "italic" },
-      { tag: t.string, color: ink },
-      { tag: t.number, color: ink },
-      { tag: [t.atom, t.bool], color: ink },
-      { tag: t.typeName, color: ink },
+      { tag: [t.string, t.number], color: literal },
+      { tag: t.typeName, color: shape },
       { tag: t.variableName, color: ink },
       { tag: t.operator, color: ink },
     ]);
+
+    class FaultTip extends view.WidgetType {
+      constructor(text) {
+        super();
+        this.text = text;
+      }
+      eq(other) {
+        return other.text === this.text;
+      }
+      ignoreEvent() {
+        return true;
+      }
+      toDOM() {
+        const node = document.createElement("div");
+        node.className = "cm-fault-tip";
+        node.textContent = this.text;
+        return node;
+      }
+    }
+
+    const setFaultEffect = state.StateEffect.define();
+    const faultField = state.StateField.define({
+      create() {
+        return view.Decoration.none;
+      },
+      update(deco, tr) {
+        for (const effect of tr.effects) {
+          if (effect.is(setFaultEffect)) return effect.value;
+        }
+        if (tr.docChanged) return deco.map(tr.changes);
+        return deco;
+      },
+      provide: (field) => view.EditorView.decorations.from(field),
+    });
+
+    function decorationsFor(editorState, message) {
+      if (!message) return view.Decoration.none;
+      const doc = editorState.doc;
+      const namedLine = lineOf(message);
+      const lineNo =
+        namedLine >= 1 && namedLine <= doc.lines ? namedLine : 1;
+      const line = doc.line(lineNo);
+      const ranges = [];
+      if (namedLine >= 1 && namedLine <= doc.lines) {
+        const token = tokenIn(message);
+        const span = (token && locate(line.text, token)) || trimmedSpan(line.text);
+        if (span && span[1] > span[0]) {
+          ranges.push(
+            view.Decoration.mark({ class: "cm-fault" }).range(
+              line.from + span[0],
+              line.from + span[1],
+            ),
+          );
+        }
+      }
+      ranges.push(
+        view.Decoration.widget({
+          widget: new FaultTip(message),
+          block: true,
+          side: 1,
+        }).range(line.to),
+      );
+      return view.Decoration.set(ranges, true);
+    }
+
+    faultDispatch = (message) => {
+      if (!cmView) return;
+      cmView.dispatch({
+        effects: setFaultEffect.of(decorationsFor(cmView.state, message)),
+      });
+    };
     const gleam = defineGleam(language.StreamLanguage);
 
     function create(parent, doc, onChange) {
@@ -142,11 +248,18 @@ function loadCodeMirror() {
             commands.indentWithTab,
           ]),
           theme,
+          faultField,
           view.EditorView.lineWrapping,
           updateListener,
         ],
       });
-      return new view.EditorView({ state: startState, parent });
+      const editor = new view.EditorView({ state: startState, parent });
+      if (pendingFault) {
+        editor.dispatch({
+          effects: setFaultEffect.of(decorationsFor(editor.state, pendingFault)),
+        });
+      }
+      return editor;
     }
 
     return { create };
@@ -179,6 +292,61 @@ function reattachEditor() {
   el.replaceChildren(cmView.dom);
   cmView.requestMeasure();
   if (document.activeElement === document.body) cmView.focus();
+}
+
+// " on line 4" is how every located diagnostic ends.
+function lineOf(message) {
+  const match = / on line (\d+)$/.exec(message);
+  return match ? Number(match[1]) : 0;
+}
+
+// The word or symbol the diagnostic names, when it names one.
+function tokenIn(message) {
+  const body = message.replace(/ on line \d+$/, "");
+  if (body === "Unexpected end of input") return null;
+  const patterns = [
+    /^unknown variable: (\S+)$/,
+    /^no function (\S+) that takes /,
+    /^Duplicate function name: (\S+)$/,
+    /^Duplicate parameter name: (\S+)$/,
+    /^Duplicate label: (\S+)$/,
+    /^Duplicate variable name in pattern: (\S+)$/,
+    /^Unexpected (\S+)$/,
+  ];
+  for (const pattern of patterns) {
+    const match = pattern.exec(body);
+    if (match) return match[1];
+  }
+  return null;
+}
+
+function locate(text, token) {
+  if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(token)) {
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const match = new RegExp(
+      "(^|[^A-Za-z0-9_])(" + escaped + ")(?![A-Za-z0-9_])",
+    ).exec(text);
+    if (!match) return null;
+    const start = match.index + match[1].length;
+    return [start, start + token.length];
+  }
+  const at = text.indexOf(token);
+  if (at < 0) return null;
+  return [at, at + token.length];
+}
+
+function trimmedSpan(text) {
+  const match = /^(\s*)(\S(?:.*\S)?)/.exec(text);
+  if (!match) return null;
+  const start = match[1].length;
+  return [start, start + match[2].length];
+}
+
+// Show message under the line it names, and underline the token it names
+// when it names one. Otherwise underline the line's code. "" clears it.
+export function setFault(message) {
+  pendingFault = message || "";
+  if (faultDispatch) faultDispatch(pendingFault);
 }
 
 export function mountEditor(initialText, onChange) {

@@ -23,7 +23,7 @@ The app to look at is this one, at `gleam dev` and http://localhost:8000. Do not
 | `animator.css` | The room, the type, the column width, the closed-column rule, the control band, the focus outline, `color-scheme` |
 | `src/app.gleam` | `path_color`, the closed column, the Code button, the titles and sentences, the canvas name and description, the error status. Slider limits, `parse_rate`, and the test ids stay |
 | `src/editor.gleam` | The column title, the Escape sentence, the close control’s size |
-| `src/editor_ffi.mjs` | Theme colors, italic comments, Escape blurs the editor. Tab still indents |
+| `src/editor_ffi.mjs` | Token colors, the fault underline and tip, italic comments, Escape blurs the editor. Tab still indents |
 | `src/examples.gleam` | The fan’s timing only |
 | `src/canvas.mjs` | The shared clock, the bitmap cap, WebGL2, ribbons, camera, pointer and keys, the lamp, the 2D fallback, context loss |
 | `src/render.gleam` | Comments that still say the clock-0 frame is an empty canvas |
@@ -60,14 +60,14 @@ In `src/editor.gleam`, the column title is “Drawing code.” Under it, in the 
 
 In `src/editor_ffi.mjs`:
 
-- Editor background `#000000`. Text, keywords, numbers, strings, operators, type names, variables, line numbers, and gutter text are `#e8e8e8`. Comments are `#9a9a9a` in italic. The active line is `#161616`. Matching brackets are a `#242424` background and the code color is left as is. The gutter background matches the editor.
+- Editor background `#000000`. Names, operators, line numbers, and gutter text are `#e8e8e8`. Language words are `#9dc1ff`. Shape and type names are `#f0c48a`. Numbers and strings are `#d4c2f5`. Comments are `#9a9a9a` in italic. The active line is `#161616`. Matching brackets are a `#242424` background and the code color is left as is. The gutter background matches the editor. A fault underlines its token, or the line’s code, with a white wave, and repeats the diagnostic under that line.
 - The focused editor uses the same 2 px white outline as the page, in place of the 1 px `#6a6aaa` ring.
 - Escape, while the editor is focused, blurs it so Tab can leave. `indentWithTab` stays. The keymap runs only while the editor is focused, so Escape elsewhere is left alone.
 
 Done when, on a fresh load at http://localhost:8000:
 
 - The code column is closed, the word Code is visible and at least 44 px, and choosing it shows the column and the Escape sentence. Choosing the close control hides the column again. `#code-editor` is in the DOM in both states.
-- The page, the closed column’s page, and the square are black. The control band is `#242424`. Pause, while the drawing runs, is white. Keywords stay `#e8e8e8`. An unpainted stroke is white. `Paint` may still choose a color.
+- The page, the closed column’s page, and the square are black. The control band is `#242424`. Pause, while the drawing runs, is white. Language words are `#9dc1ff`, shape names are `#f0c48a`, and numbers are `#d4c2f5`. An unpainted stroke is white. `Paint` may still choose a color.
 - The turn sentence is in the band. The drawing menu, both sliders, the Play/Pause button, and Reset are on screen.
 - Tab still indents inside the editor. Escape returns focus to the page.
 - `gleam test` passes.
@@ -175,7 +175,7 @@ Run `gleam test`. Then, at http://localhost:8000, with WebGL2 available:
 
 - No stored library: one finished ray and a cap, then the fan opening over about three seconds at speed 1, hottest at the moving ends, then a still hold. The column starts closed. The turn sentence is readable. The only saturated amber is the drawing.
 - Drag, wheel, right-drag, arrows while the canvas is focused, Home, and double-click behave as step 4, and none of them restart the clock or move the speed slider.
-- Pause, Play, Reset, a negative speed, the shape slider, and a code edit keep the contract in the Limits section. A failed edit keeps the last good frame and shows the status message. An empty drawing turns the camera and draws nothing.
+- Pause, Play, Reset, a negative speed, the shape slider, and a code edit keep the contract in the Limits section. A failed edit keeps the last good frame, shows the status message, underlines the fault, and repeats that message under the line. An empty drawing turns the camera and draws nothing.
 - A stored library is unchanged. Its drawing opens as stored, under this camera and this lamp.
 - The 2D fallback is the same room and the same controls, with the lamp-colored stroke loop and no camera.
 

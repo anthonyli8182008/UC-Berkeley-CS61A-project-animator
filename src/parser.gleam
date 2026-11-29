@@ -12,6 +12,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
+import glexer/token as tok
 import mutable_dict
 
 /// Parse a source string by adding its top-level functions to global, a
@@ -31,12 +32,15 @@ pub fn parse_program(
       let end = string.byte_size(string.trim_end(source))
       fail("Unexpected end of input", glance.Span(end, end), at)
     }
-    Error(glance.UnexpectedToken(_, position)) ->
-      fail(
-        "Syntax error",
-        glance.Span(position.byte_offset, position.byte_offset),
-        at,
-      )
+    Error(glance.UnexpectedToken(token, position)) -> {
+      // Name the token that stopped the parse, so the editor can point at it.
+      let written = tok.to_source(token)
+      let detail = case written {
+        "" -> "Unexpected end of input"
+        _ -> "Unexpected " <> written
+      }
+      fail(detail, glance.Span(position.byte_offset, position.byte_offset), at)
+    }
     Ok(module) -> {
       // In source order, so that the error reported is the first one written
       // (and a duplicate function is the second definition, not the first).

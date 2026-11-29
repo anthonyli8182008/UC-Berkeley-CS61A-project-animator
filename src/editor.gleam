@@ -23,6 +23,15 @@ pub fn mount(text: String, on_change: fn(String) -> msg) -> Effect(msg) {
   effect.from(fn(dispatch) { do_mount(text, fn(t) { dispatch(on_change(t)) }) })
 }
 
+@external(javascript, "./editor_ffi.mjs", "setFault")
+fn do_set_fault(message: String) -> Nil
+
+/// Underline the fault named in message and repeat that sentence under the
+/// line. An empty message clears both. This does not change the drawing.
+pub fn mark(message: String) -> Effect(msg) {
+  effect.from(fn(_) { do_set_fault(message) })
+}
+
 // ── View ──────────────────────────────────────────────────────────────────────
 
 /// The code panel that sits beside the drawing: the live editor and a reference

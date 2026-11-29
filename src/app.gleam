@@ -142,9 +142,12 @@ fn evaluated(model: Model, source: String) -> #(Model, Effect(Msg)) {
   case run_source(model.shape_slider, source) {
     Ok(paths) -> #(
       Model(..model, output: ""),
-      effect.from(fn(_) { render_paths(paths) }),
+      effect.batch([
+        effect.from(fn(_) { render_paths(paths) }),
+        editor.mark(""),
+      ]),
     )
-    Error(msg) -> #(Model(..model, output: msg), effect.none())
+    Error(msg) -> #(Model(..model, output: msg), editor.mark(msg))
   }
 }
 
@@ -229,10 +232,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         }
       }
 
-    ToggleMenu -> #(
-      Model(..model, menu_open: !model.menu_open),
-      effect.none(),
-    )
+    ToggleMenu -> #(Model(..model, menu_open: !model.menu_open), effect.none())
 
     CloseMenu -> #(Model(..model, menu_open: False), effect.none())
 
@@ -262,7 +262,8 @@ fn open_drawing(model: Model, name: String) -> #(Model, Effect(Msg)) {
     False ->
       case data.drawing_source(model.library, name) {
         Error(Nil) -> #(model, effect.none())
-        Ok(source) -> show_drawing(model, data.set_open(model.library, name), source)
+        Ok(source) ->
+          show_drawing(model, data.set_open(model.library, name), source)
       }
   }
 }
@@ -278,7 +279,11 @@ fn show_drawing(
   case run_source(opened.shape_slider, source) {
     Error(msg) -> #(
       Model(..opened, output: msg),
-      effect.batch([persist(library), editor.mount(source, SetCode)]),
+      effect.batch([
+        persist(library),
+        editor.mount(source, SetCode),
+        editor.mark(msg),
+      ]),
     )
     Ok(paths) -> {
       let rate = opening_rate(model.speed)
@@ -287,6 +292,7 @@ fn show_drawing(
         effect.batch([
           persist(library),
           editor.mount(source, SetCode),
+          editor.mark(""),
           effect.from(fn(_) {
             render_paths(paths)
             render.reset_clock()

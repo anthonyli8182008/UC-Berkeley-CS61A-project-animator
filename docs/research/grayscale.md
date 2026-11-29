@@ -19,6 +19,6 @@ An unpainted stroke is `#ffffff` on `#000000`. `Paint` still carries its own red
 | White accent | `#ffffff` | 21 on black, 18.42 on the panel, 11.37 on hover |
 | Filled hover / press | `#e0e0e0` / `#cfcfcf` | Black text is 15.91 and 13.48 |
 
-The error border is white. A red border would be a hue.
+The error border is white. A red border would be a hue. The draw code’s tokens are the exception to the gray page, and the wave under a fault stays white. Both are in `docs/research/code-color.md`.
 
 Sources: the WCAG 2.2 contrast formula, the same one used in `docs/plan/plan.md`. Material’s primary role is the reason white, not the body text, is the filled state.
