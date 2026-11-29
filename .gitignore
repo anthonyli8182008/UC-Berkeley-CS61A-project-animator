@@ -1,6 +1,10 @@
 # Gleam's compiler output: compiled JavaScript, downloaded packages, and caches.
 /build/
 
+# `gleam dev publish` writes a copy of the site here. GitHub Pages serves the
+# repository root, so the bundle it loads is /app.mjs, not this folder.
+/public/
+
 # Leftovers from an Erlang build.
 *.beam
 *.ez

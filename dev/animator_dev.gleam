@@ -1,6 +1,7 @@
 //// `gleam dev` serves the app at http://localhost:8000 (or `gleam dev 8001` for
 //// another port) and rebuilds it whenever a source file changes. `gleam dev
-//// publish` instead puts the files to deploy in public/. The work is in
+//// publish` bundles the app into public/ and writes app.mjs next to
+//// index.html, which is the file GitHub Pages loads. The work is in
 //// animator_dev_ffi.mjs.
 
 const default_port = 8000

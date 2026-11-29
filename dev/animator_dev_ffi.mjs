@@ -1,6 +1,11 @@
 // The development server behind `gleam dev`: it serves this project's files and
-// compiles src/ whenever it changes. `gleam dev publish` instead puts the files
-// to deploy in public/. Run by Node, which `gleam dev` starts.
+// compiles src/ whenever it changes. `gleam dev publish` bundles the app for
+// GitHub Pages. Run by Node, which `gleam dev` starts.
+//
+// index.html imports ./app.mjs. That file is the bundle Pages serves from the
+// repository root. This server rewrites the import to the compiler output so a
+// refresh runs the latest build. The compiler output stays in /build, which is
+// not part of the published site.
 
 import { execFile, execSync } from "node:child_process";
 import {
@@ -24,6 +29,11 @@ const MIME_TYPES = {
   ".map": "application/json",
   ".ico": "image/x-icon",
 };
+
+// Compiler output. `gleam dev` serves this. It is gitignored, so Pages cannot.
+const DEV_ENTRY = "./build/dev/javascript/animator/app.mjs";
+// The single file index.html loads, and the file `gleam dev publish` writes.
+const PUBLISHED_ENTRY = "./app.mjs";
 
 // Compile. After a compile error, the page keeps running the last working build,
 // and the error appears in this terminal.
@@ -55,25 +65,35 @@ function handleRequest(request, response) {
   }
   response.setHeader("Content-Type", MIME_TYPES[path.extname(file)] ?? "text/plain");
   response.setHeader("Cache-Control", "no-store");
+  if (path.resolve(file) === path.resolve("index.html")) {
+    response.end(readFileSync(file, "utf8").replaceAll(PUBLISHED_ENTRY, DEV_ENTRY));
+    return;
+  }
   createReadStream(file).pipe(response);
 }
 
-// The compiled app is about 100 modules, so bundle it into one file. `gleam dev`
-// has already compiled it.
+// The compiled app is about 100 modules, so bundle it into one file. `gleam build`
+// has to have run first: this reads the compiler output and does not compile.
 function publish() {
-  const built = "./build/dev/javascript/animator/app.mjs";
   mkdirSync("public", { recursive: true });
   execSync(
-    `npx -y esbuild@0.25.5 ${built} --bundle --minify --format=esm --log-level=error --outfile=public/app.mjs`,
+    `npx -y esbuild@0.25.5 ${DEV_ENTRY} --bundle --minify --format=esm --log-level=error --outfile=public/app.mjs`,
     { stdio: "inherit" },
   );
   const page = readFileSync("index.html", "utf8");
-  if (!page.includes(built)) {
-    console.error(`index.html no longer imports ${built}, so update it in public/index.html.`);
+  const published = page.replaceAll(DEV_ENTRY, PUBLISHED_ENTRY);
+  if (!published.includes(PUBLISHED_ENTRY)) {
+    console.error(
+      `index.html imports neither ${DEV_ENTRY} nor ${PUBLISHED_ENTRY}, so the published page will not load the app.`,
+    );
   }
-  writeFileSync("public/index.html", page.replace(built, "./app.mjs"));
+  writeFileSync("public/index.html", published);
   copyFileSync("animator.css", "public/animator.css");
+  // Pages for this repo deploys the branch root, so the bundle has to sit
+  // beside index.html. public/ is the same site, for uploading elsewhere.
+  copyFileSync("public/app.mjs", "app.mjs");
   console.log("Wrote index.html, animator.css, and app.mjs to the public folder.");
+  console.log("Wrote app.mjs next to index.html for GitHub Pages.");
 }
 
 export function start(defaultPort) {
