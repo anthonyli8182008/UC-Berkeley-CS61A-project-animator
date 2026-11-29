@@ -29,7 +29,8 @@
 // is zero once the clock is at endClock. Bloom downsamples this frame's ink
 // to a quarter of each side and repeats Kawase's 4-tap blur; it is not mixed
 // with the previous frame. The shoulder compresses only the excess above
-// #ff8300, then the color is encoded back to sRGB.
+// white, then the color is encoded back to sRGB. Anything already at white
+// stays white.
 //
 // A sphere, box, or triangle is a wireframe in that same world. A program point
 // (x, y, z) is world (x, -y, z). The pen walks its edges in order, from vertex
@@ -74,7 +75,7 @@ const MAX_BITMAP_HEIGHT = 2160;
 
 // The sheet's clear color, the same hex as the page and the canvas CSS background.
 // Stored both as the sRGB bytes the canvas expects and as linear light for the lamp.
-const CLEAR = [0x24 / 255, 0x0d / 255, 0x00 / 255, 1];
+const CLEAR = [0, 0, 0, 1];
 
 function srgbChannelToLinear(c) {
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -87,10 +88,10 @@ function decodeHex(hex) {
   return s.map(srgbChannelToLinear);
 }
 
-const LAMP = decodeHex("#ff8300");
-const CLEAR_LINEAR = decodeHex("#240d00");
+const LAMP = decodeHex("#ffffff");
+const CLEAR_LINEAR = decodeHex("#000000");
 // A painted drawing shoulders against white, so a chosen color is not pulled
-// back onto the sodium lamp. An unpainted drawing still shoulders against LAMP.
+// toward gray. An unpainted drawing is white and shoulders against the same white.
 const WHITE = [1, 1, 1];
 
 // Five tenths of a second, in clock units. The window is fixed by the plan.
@@ -100,14 +101,12 @@ const AA_PX = 1;
 const FRINGE_PX = 2.5;
 
 // Linear light added on every channel at a point revealed this instant.
-// On the opening fan this passed: the moving end encoded #ffb98b, higher
-// luminance and lower saturation than the body, which stayed #ff8300.
-// At the hold the end matched the ink.
+// The body is white, so light above white clamps back to white.
 const heatExcess = 0.35;
 // Kawase 4-tap passes after the quarter-size downsample.
 // On the opening fan at the opening camera this passed: the field beside the
-// strokes was lifted off #240d00, the glow ran past the one-radius fringe,
-// and every corner stayed #240d00.
+// strokes was lifted off black, the glow ran past the one-radius fringe,
+// and every corner stayed black.
 const bloomIterations = 3;
 
 const SLOW_FRAME_MS = 25;
@@ -217,12 +216,12 @@ function finiteGlow(glow) {
   return typeof glow === "number" && Number.isFinite(glow) ? glow : 1;
 }
 
-// The fan and every other unpainted drawing stay on the lamp shoulder.
+// The fan and every other unpainted drawing stay on the white shoulder.
 function inkIsCustom(color, glow) {
   if (Math.abs(glow - 1) > 1e-3) return true;
   if (typeof color !== "string") return false;
   const h = (color.charAt(0) === "#" ? color.slice(1) : color).toLowerCase();
-  return h !== "ff8300";
+  return h !== "ffffff";
 }
 
 export function setSpeed(r) {
@@ -381,7 +380,7 @@ function render2d() {
   const h = canvas.height;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // Leave the buffer transparent. The canvas element's CSS background is
-  // #240d00, the same ground as the page, so the square matches the room
+  // black, the same ground as the page, so the square matches the room
   // before the first stroke and anywhere a stroke has not covered.
   ctx.clearRect(0, 0, w, h);
   // Draw functions work in a 0..1000 world centred on the origin: scale it to
@@ -790,7 +789,7 @@ void main() {
 }
 `;
 
-// The opaque ink covers the halo, so a sample at the lamp stays #ff8300.
+// The opaque ink covers the halo, so a sample at the stroke stays white.
 // The halo is added on the field the stroke does not cover, then the shoulder
 // runs on the ink and on that halo. Coverage-scaled values are not the input:
 // a hot fringe would otherwise fall back under the lamp.
@@ -1303,7 +1302,7 @@ function drawWire2d(w, u) {
   const pts = w.pts;
   const edges = pts.length / 6;
   if (edges < 1 || !(w.thickness > 0)) return;
-  const color = typeof w.color === "string" ? w.color : "#ff8300";
+  const color = typeof w.color === "string" ? w.color : "#ffffff";
   if (u <= 0) {
     ctx.beginPath();
     ctx.fillStyle = color;

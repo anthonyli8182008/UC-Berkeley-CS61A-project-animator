@@ -1,8 +1,8 @@
-# The Animator: a sheet of sodium light you can turn
+# The Animator
 
-This is the plan to build. It replaces `docs/plan/old-plans/plan-before-critique.md`. The record of which criticisms were taken is `docs/research/final-plan/critique-review.md`. The lamp’s chromaticity, and the camera arithmetic this revision starts from, are in `docs/research/final-plan/color-camera-and-cost.md`. The notes in `docs/research/immersive-3d/` still hold for the WebGL rules, the reversible-clock rule, and the attention and amazement ranking. Nothing in the app has been changed by writing this.
+This is the plan to build. It replaces `docs/plan/old-plans/plan-before-critique.md`. The record of which criticisms were taken is `docs/research/final-plan/critique-review.md`. The notes in `docs/research/immersive-3d/` still hold for the WebGL rules, the reversible-clock rule, and the attention and amazement ranking. Nothing in the app has been changed by writing this.
 
-The page is one dark room. The lamp is the drawing: ribbons of one deep amber, seen in perspective, with a halo that lifts the air beside them. The code column starts closed. The editor stays in the page, on the same ground as the sheet, and a control labeled Code brings it back. Play, Pause, Reset, both sliders, and the drawing menu stay on screen and keep the jobs they have now.
+The page is black, white, and gray. An unpainted drawing is white on that black, with a white halo. A drawing that uses `Paint` keeps the colors written in its code. The code column starts closed and eases open. The editor stays in the page, on the same ground as the sheet, and a control labeled Code brings it back. Play and Pause are one button, Reset stays its own, and both sliders and the drawing menu stay on screen and keep the jobs they have now.
 
 ## The first seconds
 
@@ -30,7 +30,7 @@ The ribbon lies in the sheet. It is not a camera-facing billboard. A billboard k
 
 The first ray is about 640 units long and thickness 3, an aspect of about 213 to 1. The geometric ribbon stays narrow. The lamp’s area is the halo. The numbers are in the camera section.
 
-Every stroke shares one `z`. Orbit shows the sheet, including the thinning when the sheet goes edge-on, and it does not show one line passing in front of another. That edge-on thinning is the second reading this picture has. A variant with a real `z` would not move this fan off the plane unless the source changed, and this opening does not need one. `Path` has no color field. A path is the lamp color `#ff8300` unless its shape is a `Paint`, which carries red, green, blue, and a glow. The fan paints nothing, so the opening picture is still one ink, and that one ink is the condition for the only strong color.
+Every stroke shares one `z`. Orbit shows the sheet, including the thinning when the sheet goes edge-on, and it does not show one line passing in front of another. That edge-on thinning is the second reading this picture has. A variant with a real `z` would not move this fan off the plane unless the source changed, and this opening does not need one. `Path` has no color field. A path is white `#ffffff` unless its shape is a `Paint`, which carries red, green, blue, and a glow. The fan paints nothing, so the opening picture is white on black.
 
 The color pass paints in path order, later paths covering earlier ones, with depth testing off. Every ribbon is coplanar. A depth test on coincident triangles z-fights as the camera moves; the NVIDIA depth-precision note treats coincident surfaces as the case the depth buffer should not be asked to order. Covering in list order is also what the current 2D loop does. Overlapping caps, such as the fan’s shared start, do not add their color together. Addition is reserved for the halo. Thirty stacked caps would otherwise burn a white hole, and Unreal’s bloom article already warns that bloom itself is not energy-conserving.
 
@@ -44,7 +44,7 @@ The camera does not refit to whichever drawing is open. Every drawing, including
 
 That direction is the published orientation in which a solid with a boundary reads as spatial in a single still view. It is used here as a direction. The projection is perspective, not a parallel isometric. One ray does not yet show a plane, so the first frame is not that still. The direction earns the citation once the fan has spread, by the end of the first second, when several directions are on screen. At the opening distance the first ray’s screen length is 0.68 of the square’s height, and the partial fan at one second is the figure that foreshortens. A lower elevation stays out. It would foreshorten the ribbon further, and no source names another angle for a planar fan.
 
-The foreshortened width of that ray, at its midpoint, is 0.0019 of the square. On a square about 525 CSS pixels tall the width reaches one CSS pixel. On a square 720 CSS pixels tall, an example and not a measured window, it is about 1.4 CSS pixels. Below one pixel, Rougier’s floor holds the footprint and drops the coverage, so the ink arrives dimmer than `#ff8300` and the halo does more of the work. These are fractions of the square. They are angles inside the camera, not angles at the eye: the square does not subtend the camera’s 50°. At distance 800 the farthest fan point has already left the 50° field, and the width is still only 0.0025 of the square. Thickness 3 cannot become a wide bar while the whole ray stays in frame. The aspect ratio is why. The body of the lamp is the halo around this ribbon.
+The foreshortened width of that ray, at its midpoint, is 0.0019 of the square. On a square about 525 CSS pixels tall the width reaches one CSS pixel. On a square 720 CSS pixels tall, an example and not a measured window, it is about 1.4 CSS pixels. Below one pixel, Rougier’s floor holds the footprint and drops the coverage, so the ink arrives dimmer than white and the halo does more of the work. These are fractions of the square. They are angles inside the camera, not angles at the eye: the square does not subtend the camera’s 50°. At distance 800 the farthest fan point has already left the 50° field, and the width is still only 0.0025 of the square. Thickness 3 cannot become a wide bar while the whole ray stays in frame. The aspect ratio is why. The body of the lamp is the halo around this ribbon.
 
 The corners of the 1000-unit square sit outside this opening field, about 42° from the axis. Dolly-out to 6000 brings them in, about 6.7°. Other drawings can cross the opening frame. The camera does not chase them. Home and double-click restore this close stance. They do not fit a frame to whatever drawing is open, and they do not move the clock.
 
@@ -68,7 +68,7 @@ The view is stored beside the clock. A drag, a wheel, a pan, or a key does not c
 
 The way back to the opening view is an endpoint, so it has a keyboard form as well as a pointer form. While the canvas has focus, Home restores the opening position, the origin as target, and the opening distance. Double-click on the canvas does the same. Neither one moves the clock. The canvas is in the tab order, named “Drawing.” A visually hidden description carries the full map: drag to turn, scroll to come closer, right-drag to slide, Home or double-click to restore the view. That description is how the keyboard path is announced. Nothing is drawn on the sheet to say it. A HUD would be a second picture on top of the lamp.
 
-A sighted person is told in the control band, in the same text color as the labels, at weight 400: “Drag to turn the sheet. Scroll to move in or out.” The sentence is prose in the band. It is the same job as the sentence about Escape, and it is not a mark on the ink. The column starts closed, so a sentence inside the column would be absent from the first second. The band is where the sentence can be read while the sheet is the picture.
+A sighted person is told in the control band, in the quieter sentence color, at 13 px and weight 400: “Drag to turn the sheet. Scroll to move in or out.” The sentence is prose in the band. It is the same job as the sentence about Escape, and it is not a mark on the ink. The column starts closed, so a sentence inside the column would be absent from the first second. The band is where the sentence can be read while the sheet is the picture.
 
 The right button does not open the browser menu on the canvas, because that button is pan. The wheel does not scroll the page and does not move a slider; the page already hides document overflow, and the wheel listener belongs to the canvas only. Pointer events on the control panel, the editor, and the sliders are untouched.
 
@@ -98,9 +98,9 @@ Five treatments, all functions of the current paths and the current clock. Playi
 
 The work is done in linear light. The hex colors below are sRGB labels. They are converted to linear before the composite, the halo is added in linear, and the result is encoded back to sRGB for the canvas. Doing the add in sRGB would muddy the halo. Unreal and the three.js bloom example both run the blur on scene color and tone-map afterward.
 
-The shoulder leaves every sample at or below the lamp unchanged. The body stays `#ff8300`, and the dimmer halo stays on the sodium ray. Only the excess above the lamp is compressed, per channel, by Reinhard’s simple operator on that excess, `e / (1 + e)` (Reinhard, Stark, Shirley, and Ferwerda, “Photographic Tone Reproduction for Digital Images,” 2002, equation 3). A hot tip moves toward white. Light far above the lamp approaches white. Applying the operator to the whole sample would map the lamp’s red channel of 1 to 1/2 and replace `#ff8300`. The operator that pins a chosen white point maps everything below that point to less than white, so it cannot hold the body at the lamp and also carry a brighter tip. The fixed points and the arithmetic are in the research note.
+The shoulder leaves every sample at or below white unchanged. The unpainted body is `#ffffff`. Only the excess above white is compressed, per channel, by Reinhard’s simple operator on that excess, `e / (1 + e)` (Reinhard, Stark, Shirley, and Ferwerda, “Photographic Tone Reproduction for Digital Images,” 2002, equation 3). That excess then encodes back to white, so a hot tip does not become a second color.
 
-`Paint(shape, red, green, blue, glow)` is the way a path leaves that lamp. The three color numbers are 0 to 255. `glow` is a percent of the ordinary halo: 0 leaves the stroke out of the bloom, 100 is the halo an unpainted path already has, and a higher number is hotter, clamped at 400. The ink of a painted path is still its own color. The bloom is a second image of the same strokes, each multiplied by its glow, and that image is what the blur reads. An unpainted drawing never builds that image: its bloom is still the stroke image, and its shoulder is still pinned to `#ff8300`. A drawing that paints any path shoulders against white instead, so a chosen color is left alone and only light above 1 is compressed. The 2D fallback still draws the chosen color and still draws no halo, so glow is the WebGL halo only.
+`Paint(shape, red, green, blue, glow)` is the way a path leaves that lamp. The three color numbers are 0 to 255. `glow` is a percent of the ordinary halo: 0 leaves the stroke out of the bloom, 100 is the halo an unpainted path already has, and a higher number is hotter, clamped at 400. The ink of a painted path is still its own color. The bloom is a second image of the same strokes, each multiplied by its glow, and that image is what the blur reads. An unpainted drawing’s bloom is still the stroke image, and its shoulder is white. A drawing that paints any path shoulders against white as well, so a chosen color is left alone and only light above 1 is compressed. The 2D fallback still draws the chosen color and still draws no halo, so glow is the WebGL halo only.
 
 | Order | What | What the person sees |
 | --- | --- | --- |
@@ -114,7 +114,7 @@ Effect 4 is the cap the stroke already has, made hot by effect 5, not a second d
 
 Five tenths is the heat window because it has to be visible inside the first second and it has to be a short band on a stroke that lasts three seconds. No paper measured a better band for this drawing. Five tenths is half a second, inside the first second, and one sixth of the fan’s reveal, so the heat reads as the nib and not as the whole line. Shorter than a frame, the band would flicker with frame timing; this window is far longer than a frame and is a function of the clock only, so reverse retraces it and pause holds it.
 
-The amount of the excess is not a published ratio, and the plan does not invent one. The test is the picture. After the shoulder, on the opening fan, the moving end is nearer white than the body: higher luminance, lower saturation, not the same encoded amber. At the clamp the excess is zero and the end matches the ink. A tip that stays `#ff8300` fails.
+The amount of the excess is not a published ratio, and the plan does not invent one. The test is the picture. The unpainted body is white on black. A tip does not pick up a hue.
 
 The bloom is a mask-and-blur of this frame only, not a threshold on a photograph of the whole interface. The glow source is the stroke image: bright where ink was just drawn, empty on the field. GPU Gems isolates glow that way. A numeric threshold in the Unreal sense (default 1, meaning “only what is already at the top of the range”) would be the wrong tool, because this scene has no midtones to reject. The field is already absent from the mask. The blur is Kawase’s, as Oat describes it: a downsample to one sixteenth, then repeated 4-tap blurs. More iterations make a wider halo. The iteration count is the one at which, on the opening fan at the opening camera, the field beside the strokes is lifted off the clear color, the glow is wider than the one-radius geometric fringe, and a corner the fan does not reach stays at the clear color. The smallest count that is merely detectable fails that test. A published count for this picture does not exist, so the plan states the test and does not write down an integer. The halo is added to the stroke image. It is not mixed with the previous frame’s halo.
 
@@ -122,46 +122,40 @@ Under `prefers-reduced-motion` the halo’s strength does not pulse. There is no
 
 Vignette, film grain, chromatic aberration, depth of field, ambient occlusion, screen-space reflections, god rays, a particle nib, dust, and a feedback trail are not part of the lamp. The first three can change a still frame and are weaker than the ink and the halo. Depth of field, occlusion, and reflections need surfaces this sheet does not have. Particles and dust would be a second picture. A trail that remembers frames cannot rewind.
 
-### The color of the lamp
+### Black, white, and gray
 
-The hue is the one both cited works actually used a name for, and the shade is the one that can be computed.
+The page, the controls, and an unpainted drawing are black, white, and gray. No hue is part of the chrome, and the default ink is not a hue either. `Paint` still carries its own red, green, and blue, so a drawing can leave the palette on purpose. The clear color is black, the same hex as the page and the canvas background.
 
-Tate calls Eliasson’s hall a monochrome landscape lit by mono-frequency lamps. His studio lists those lamps among the materials and describes about two hundred of them behind the semicircle. Boynton’s table gives low-pressure sodium, the practical mono-frequency lamp at 589.0 and 589.6 nm, the chromaticity x = 0.569, y = 0.421. Fong’s “jolt of yellow, the only color” names the same hue for a line that starts, builds, and resolves. Neither the Tate text nor the studio page prints a hex.
-
-That chromaticity sits outside sRGB. The blue channel goes negative, and the red channel exceeds 1, before the color fits the display. The color used here is the brightest sRGB color on the segment from D65 white to that chromaticity, which is the displayable color of the same dominant wavelength. It encodes as `#ff8300`, a deep amber, WCAG relative luminance 0.375. A lemon yellow would be a shorter wavelength and would no longer be the lamp the installation uses. The arithmetic, the white point, and the scale factors are in the color note.
-
-`path_color` is `#ff8300`. A path that is not a `Paint` is that color. Purple `#c792ea` stays off the page.
-
-The field, the room, and the controls are scales of that same linear amber. No mix percentage for the hall was published, and no one has viewed these hexes, so the plan does not call a scale “visibly the lamp” on the strength of an inference. The scales that already existed stay. They are not raised. A brighter cast would be another unmeasured mix, and text still has to clear 4.5:1 on it. Whether `#240d00` is recognized as amber in the first second, rather than as near-black, is unmeasured. The stroke at full scale, and the halo around it, are the light in the room.
+`path_color` is `#ffffff`. A path that is not a `Paint` is that white. The shoulder for that ink is white, so light above white clamps back to white. A painted drawing still shoulders against white, which leaves its chosen color alone. The contrast figures are in `docs/research/grayscale.md`.
 
 | Role | Hex | What it is |
 | --- | --- | --- |
-| Sheet, page, code column, editor, and the CSS background of the canvas | `#240d00` | Lamp linear RGB × 0.018. The clear color. Relative luminance 0.0066 |
-| Control panel, matching-bracket background | `#441e00` | × 0.058. Luminance 0.0216 |
-| Button and select fill | `#4f2400` | × 0.078. Luminance 0.0292 |
-| Button hover fill | `#592a00` | × 0.10. Luminance 0.0378 |
-| Active editor line, error chip | `#3a1900` | × 0.042. Luminance 0.0159 |
-| Text, slider accent, control borders | `#a7a49e` | `#f3efe6` scaled. Luminance 0.372 |
-| Focus ring | `#f3efe6` | Off-white. Luminance 0.865. Absent until focus |
-| Ink | `#ff8300` | The lamp |
-| Error border | `#e25c4a` | The only red. Absent while the drawing evaluates |
+| Sheet, page, code column, editor, canvas background, clear color | `#000000` | Black |
+| Control panel, menu, matching brackets | `#242424` | The gray band. Luminance 0.018 |
+| Button fill | `#2e2e2e` | Luminance 0.027 |
+| Hover fill | `#3a3a3a` | Luminance 0.042 |
+| Active editor line, outlined press, error chip | `#161616` | Luminance 0.008 |
+| Text, icons, outlined borders | `#e8e8e8` | Luminance 0.807 |
+| Sentences that are not controls, comments | `#9a9a9a` | Luminance 0.323. 5.52:1 on the panel, 4.83:1 on a button |
+| Reference rules | `#6e6e6e` | 3.04:1 on the panel |
+| White | `#ffffff` | The playing transport, the slider’s filled side, the current drawing, the focus ring, hover, and the error border |
+| Filled hover | `#e0e0e0` | Black text on it is 15.91:1 |
+| Filled press | `#cfcfcf` | Black text on it is 13.48:1 |
+| Text on white | `#000000` | 21:1 |
+| Ink | `#ffffff` | An unpainted stroke |
 
-`#ff8300` does not appear on a button, a slider, or a keyword. In the first second the saturated amber is the lamp in the square. The active transport button is weight and a border in the text color, not a second lamp. The editor is on the same ray as the sheet, at the field’s scale. Tate’s exposed machinery does not require a second hue, and a neutral ground would be one. Boynton’s point about this lamp is that the light changes amount. The panel is one step lighter than the field so the tools are a band. The square and the column are the same step, so the square has no frame.
+Contrast, with the WCAG 2.2 formula:
 
-Contrast, computed with the WCAG 2.2 sRGB formula, and not rounded up into a pass:
+- `#e8e8e8` on the field, the panel, the button, and the hover fill: 17.14, 12.67, 11.08, and 9.28. On the active line: 14.77. All above 4.5:1.
+- `#9a9a9a` on the field and the panel: 7.46 and 5.52. It is the turn sentence, the editor hint, built-in descriptions, and comments.
+- `#ffffff` on the field and on the panel: 21 and 18.42. On the hover fill: 11.37. Black on white is 21.
+- The error border is white, not a red. It is 21:1 on the field.
 
-- `#a7a49e` on the field, the panel, the button, and the hover fill: 7.46, 5.90, 5.33, and 4.81. On the active line and the error chip: 6.40. All above 4.5:1. The field contrast stays under the stroke’s 7.50.
-- `#ff8300` on the field: 7.50. The stroke is the saturated light. Text is a warm neutral under that contrast, and much smaller in area. The halo is what gives the stroke area.
-- `#f3efe6` on the field and on the panel: 16.16 and 12.78. That pair is the focus ring, and it is absent in the resting picture.
-- `#e25c4a` on the error chip and on the field: 4.45 and 5.18. Both above 3:1. The border is not a text color.
-
-`#a7a49e` is the brightest 8-bit step of `#f3efe6`’s chromaticity that stays under the stroke on `#240d00` and still clears 4.5:1 on the hover fill. The next encoding down the hover side fails. The quiet end of that same band sits on 4.5, which this plan does not shave into a pass. One text color is used for labels, sentences, code, and line numbers. A second lightness would be a mix no source measures. Comments are that color in italic.
-
-The page does not switch to a light theme under `prefers-color-scheme: light`. The lamp exists by being brighter than a dark field. A light field would remove the picture the rest of this plan is about. `color-scheme: dark` is set so native scrollbars, the select popup, and form controls match the room they sit in.
+The page does not switch to a light theme under `prefers-color-scheme: light`. The drawing is white on black. A light field would remove that. `color-scheme: dark` is set so native scrollbars and form controls match the page.
 
 ## The room around the sheet
 
-The type, the column, and the control row are designed so the sheet wins the first glance and the tools stay operable. The hierarchy research used here is the one already written down: the important region is the biggest, contrast spent everywhere cancels hierarchy, dynamic cues beat static ones in the early saccade, and a sidebar next to a visualization is legitimate when it does not become a second subject. The same notes say that early fixations on web pages land on text. An open column of the fan’s source would be that text, beside a ray. The column therefore starts closed. Labels are words, in sentence case. The active transport control is weight as well as a border, because color is not the only signal.
+The type, the column, and the control row are designed so the sheet wins the first glance and the tools stay operable. The hierarchy research used here is the one already written down: the important region is the biggest, contrast spent everywhere cancels hierarchy, dynamic cues beat static ones in the early saccade, and a sidebar next to a visualization is legitimate when it does not become a second subject. The same notes say that early fixations on web pages land on text. An open column of the fan’s source would be that text, beside a ray. The column therefore starts closed. Labels are words, in sentence case. The active transport control is a filled capsule and weight 600, because color is not the only signal.
 
 ### Columns
 
@@ -169,48 +163,49 @@ The page is two columns, full viewport, no document scroll. The code column star
 
 When the column is open it is `34vw`, at least 320 px and at most 480 px. Three hundred and twenty is the floor the stylesheet already uses, wide enough for a short line of the monospace at 13 px. Four hundred and eighty is that floor plus half of it again. On a 1280 px window, 34 percent is 435 px, under the cap, so the animation column is 845 px. The 480 px cap binds above about 1412 px. The current 42 percent with a 720 px cap can make the editor a peer of the sheet. A peer editor is a field of text. The opening view does not spend the window on it.
 
-The animation column is the rest of the window when the code column is closed, and the rest beside that column when it is open. Its background is `#240d00`, the same hex as the page, the editor, and the clear color. The canvas area is the flexible center, the square centered in it. The control panel is the band at the bottom, `#441e00`. It does not shrink away and it does not cover the square; when the window is short, the square gives up size first. The panel may wrap its fields onto a second line, as it already can. It is never the resting state to hide the panel. The required controls live there. Hiding them would remove the things the page is graded for having, and it would remove Pause, which is the control WCAG 2.2.2 expects for motion that runs alongside other content. The drawing’s motion is the activity, so 2.2.2’s essential-exception applies to the sheet; Pause exists anyway, and it keeps working.
+The animation column is the rest of the window when the code column is closed, and the rest beside that column when it is open. Its background is `#000000`, the same hex as the page, the editor, and the clear color. The canvas area is the flexible center, the square centered in it. The control panel is the band at the bottom, `#242424`. It does not shrink away and it does not cover the square; when the window is short, the square gives up size first. The panel may wrap its fields onto a second line, as it already can. It is never the resting state to hide the panel. The required controls live there. Hiding them would remove the things the page is graded for having, and it would remove Pause, which is the control WCAG 2.2.2 expects for motion that runs alongside other content. The drawing’s motion is the activity, so 2.2.2’s essential-exception applies to the sheet; Pause exists anyway, and it keeps working.
 
-The page background is `#240d00`, so a late first frame is never a white canvas. The canvas element’s CSS background is the same hex as the clear color.
+The page background is `#000000`, so a late first frame is never a white canvas. The canvas element’s CSS background is the same hex as the clear color.
 
 ### Type
 
-Two families, two sizes, one text color.
+Two families. The interface face has three sizes. Labels and code stay one color; sentences that are not controls are one step quieter.
 
-- The interface is `system-ui` at 14 px, weight 400, color `#a7a49e`. That is the body size the hierarchy article treats as ordinary, and it is large enough that 4.5:1 applies in full. Eleven-pixel uppercase monospace does not survive that test and spends contrast on the chrome.
-- The program, and any literal signature in the built-ins list, is `ui-monospace` at 13 px, in `#a7a49e`. Comments are italic.
-- The active transport button and the code-column title use weight 600. Weight is the emphasis, not a third size, not letterspacing, and not a display serif.
+- The column title is `system-ui` at 16 px, weight 600, color `#e8e8e8`.
+- Labels and controls are `system-ui` at 14 px, weight 500, color `#e8e8e8`. Fourteen is large enough that 4.5:1 applies in full. Weight 500 is Medium. The active transport label is weight 600. Eleven-pixel uppercase monospace does not survive the contrast test and spends contrast on the chrome.
+- The turn sentence, the editor hint, and built-in descriptions are `system-ui` at 13 px, weight 400, color `#9a9a9a`, line height 1.45. Thirteen is the macOS default.
+- The program, and any literal signature in the built-ins list, is `ui-monospace` at 13 px, in `#e8e8e8`. Comments are `#9a9a9a` in italic. Slider readouts use tabular figures.
 
 Georgia, uppercase labels, and tracked small caps leave. They are a second and a third voice beside the sheet. The visible title “Control Panel” leaves with them. Every control already has its own name — Drawing, Shape, Speed, Play, Pause, Reset — and a heading that repeats “controls” is a second subject in the band under the lamp.
 
-The turn sentence sits in the control band, in `#a7a49e` at 14 px and weight 400. The code-column title is “Drawing code.” Under it, in the same color and size, one sentence: “Tab indents. Escape leaves the editor.” The editor binds Tab to indent today, via `indentWithTab`, which means Tab does not move focus. WCAG 2.1.2 allows that only if the way out is told. Escape blurs the editor so Tab can move on. The sentence is the telling. It sits in the instrument column, and it is not on the sheet. It is visible when the column is open, which is when Tab is inside the editor.
+The turn sentence sits in the control band. The code-column title is “Drawing code.” Under it, one sentence: “Tab indents. Escape leaves the editor.” The editor binds Tab to indent today, via `indentWithTab`, which means Tab does not move focus. WCAG 2.1.2 allows that only if the way out is told. Escape blurs the editor so Tab can move on. The sentence is the telling. It sits in the instrument column, and it is not on the sheet. It is visible when the column is open, which is when Tab is inside the editor.
 
 ### Controls
 
-The select, both sliders, and the three buttons stay native elements, with the same `data-test-id` values: `drawing-select`, `shape-slider`, `speed-slider`. Native range and select elements already expose name, role, and value, and they take the keyboard. The sliders are not replaced by custom-drawn thumbs.
+The select stays in the page, with `data-test-id="drawing-select"`, so a test can still read it. It is not the menu a person opens. The platform popup cannot take this room’s type, radius, or hover, so the visible menu is a list drawn in the page: the same capsule as the buttons, opening upward, with the open drawing in the lamp and dark text. Choosing a row still runs the same selection as the select, including “New drawing…”.
 
-- Labels stay “Drawing,” “Shape” plus the integer, and “Speed” plus the number. Sentence case, `system-ui`, 14 px, color `#a7a49e`.
-- The select uses the button fill, the text color, and a 1 px border of `#a7a49e`.
-- Slider `accent-color` is `#a7a49e`. Against the panel that is 5.90:1, which clears the 3:1 non-text requirement for the thumb wherever the browser honors `accent-color`. The track remains the native track. Replacing the input to paint a custom track would throw away the keyboard and the pointer behavior the accessibility note says to keep. The bounds stay −2 to 2 for speed and 0 to 100 for shape. The step and the parsing of the rate stay as they are, including whole-number strings such as `"2"` and decimal strings such as `"2.0"`.
-- Play, Pause, and Reset are words, at least 44 px tall, with horizontal padding that keeps each word comfortable. Forty-four is the enhanced target size the interface note recommended so a quiet row does not become a row of tiny icons. The floor that must not be crossed is 24 CSS pixels. The buttons are `#4f2400` with a 1 px `#a7a49e` border (5.33:1 against the fill, 5.90:1 against the panel) and `#a7a49e` text.
-- Hover uses `#592a00`. Text on it is 4.81:1.
-- The active transport button is weight 600 and a 2 px `#a7a49e` border. Inactive buttons stay weight 400 and the 1 px border. Reset is never the active one, matching the view today. The active state is not color alone. A solid fill in `#ff8300` would be a second light in the control band, and so would a 2 px border in that hex. Play starts active, so the first frame’s button is the heavier one in the text color.
-- Focus is a 2 px solid outline of `#f3efe6`, offset 2 px, on buttons, the select, both sliders, the editor, the reveal control, and the canvas. On the panel that outline replaces pixels at 12.78:1. On the field it replaces them at 16.16:1. The ring is absent until focus moves. A glow does not count as the perimeter. The outline is the perimeter.
-- The built-ins disclosure stays. Its summary and descriptions use the interface face. Group titles are sentence case, not uppercase. Signatures stay monospace, in `#a7a49e`. Descriptions use the same color.
+- Labels stay “Drawing,” “Shape” plus the integer, and “Speed” plus the number. Sentence case, `system-ui`, 14 px, weight 500, color `#e8e8e8`.
+- The buttons and the drawing trigger are capsules: the corner radius is half of their 44 px height. The sheet and the editor stay square. The menu list uses a 16 px radius. Outlined controls share one stroke, 1 px `#e8e8e8`.
+- The sliders stay native `input` elements. The track and the thumb are painted on the element’s own pseudo-elements, so the keyboard and the click on the track stay with it. The track is an 8 px capsule: a 1 px `#e8e8e8` stroke around black. The side from the minimum to the thumb is white. The thumb is a 22 px white disc with a 2 px black ring. The hit box stays 44 px tall. The bounds stay −2 to 2 for speed and 0 to 100 for shape. The step and the parsing of the rate stay as they are, including whole-number strings such as `"2"` and decimal strings such as `"2.0"`.
+- Play and Pause are one button. While the drawing runs, the button reads Pause and is the filled capsule. While it is paused, the button reads Play and is outlined. The icon and the word crossfade over 200 ms, in one grid cell, so the button does not change width. Reset, Code, and Hide keep their own words, each with a 16 px mark in `currentColor`. The mark is hidden from the accessibility tree. The word is the name. The buttons are at least 44 px tall. The buttons are `#2e2e2e` with a 1 px `#e8e8e8` border and `#e8e8e8` text at weight 500. The border does not change width.
+- Hover, only when the primary pointer can hover, turns an outlined control’s stroke and its words white and its fill to `#3a3a3a`. White on that fill is 11.37:1. A menu row uses the same fill and white words. The current drawing is a white fill with black text. The slider thumb grows slightly. While the pointer is down, an outlined button’s fill is `#161616`. The playing button presses to `#cfcfcf`, and black text on that is 13.48:1.
+- The playing transport button is the filled one: white with black text at weight 600. Hover moves that fill to `#e0e0e0`. The code column’s width eases over 360 ms in both directions. Closing changes width only, so a max-width of 0 cannot cancel that travel. The built-ins list eases between closed and `min(320px, 42vh)` over the same 360 ms, and scrolls inside that height so the editor stays above it. The built-ins chevron and the menu chevron rotate in 200 ms. `prefers-reduced-motion: reduce` drops these motions, and the state remains. Reset is never the filled transport button. Playback starts running, so the first frame’s button reads Pause and is white.
+- Focus is a 2 px solid white outline, offset 2 px, on buttons, the select, both sliders, the editor, the reveal control, and the canvas. On the panel that outline is 18.42:1. On the field it is 21:1. The ring is absent until focus moves. A glow does not count as the perimeter. The outline is the perimeter.
+- The built-ins disclosure stays. Its summary uses the interface face at 14 px, weight 500. Group titles are 13 px, weight 600, sentence case, not uppercase. Signatures stay monospace, in `#e8e8e8`. Descriptions are 13 px in `#9a9a9a`.
 
 ### The editor, as an instrument
 
-The editor’s ground is `#240d00`, the same ground as the sheet. The text is `#a7a49e`, 7.46:1 on that ground. The active line is `#3a1900`, and the code on it is 6.40:1. Line numbers and the gutter text are `#a7a49e`. The gutter background matches the editor.
+The editor’s ground is `#000000`, the same ground as the sheet. The text is `#e8e8e8`, 17.14:1 on that ground. The active line is `#161616`, and the code on it is 14.77:1. Line numbers and the gutter text are `#e8e8e8`. The gutter background matches the editor.
 
-Syntax does not introduce a second hue. Under the lamp Boynton describes, surfaces differ by how much of that light they return. No source measures a lightness step between a keyword and a number, so the plan does not invent one. Token classes share `#a7a49e`. Comments are italic. The column starts closed; when it is open, the code is the same warm neutral as the labels, under the stroke’s contrast, on the darker ground.
+Keywords stay `#e8e8e8`. Comments are `#9a9a9a` in italic. The column starts closed.
 
-Matching brackets are a background of `#441e00` with the code color left as is. That pair is 5.90:1. It replaces the green the theme uses today. The editor’s focus outline is the same 2 px `#f3efe6` as the rest of the page.
+Matching brackets are a background of `#242424` with the code color left as is. The editor’s focus outline is the same 2 px white as the rest of the page.
 
 ### Errors
 
 A failed edit keeps the last good frame, because a failure already skips `set_drawing` and the loop keeps drawing what it has. The message stays on the top edge of the canvas area, inset so the reveal button does not cover it, including the extra left inset when the code column is hidden.
 
-The message is `#a7a49e` on `#3a1900`, with a 1 px border `#e25c4a`. The words are 6.40:1. The border is 4.45:1 against the chip and 5.18:1 against the field, a legal non-text boundary, and it is not used as the text color. The border is the only red on the page. It is reserved for the error, which is the role the hierarchy note gives a warm red, and it is absent whenever the drawing evaluates. The text of the message remains the diagnostic the app already produces, in ordinary language, without a second invented scolding. The element is a status: assistive technology can announce it, and focus stays in the editor. The person is already at the source of the error.
+The message is `#e8e8e8` on `#161616`, with a 1 px white border. The words are 14.77:1. The border is white, so the page stays inside black, white, and gray. It is absent whenever the drawing evaluates. The text of the message remains the diagnostic the app already produces, in ordinary language, without a second invented scolding. The element is a status: assistive technology can announce it, and focus stays in the editor. The person is already at the source of the error.
 
 An empty drawing is an empty sheet. The camera still turns. The clock runs, and there is nothing to reveal. No placeholder illustration, and no ground grid, is added.
 
@@ -270,7 +265,7 @@ Each of these was a candidate and is excluded for a reason already measured or a
 - A history-buffer trail, a feedback bloom, and any effect that reads wall-clock velocity. They do not rewind and they do not hold still while paused.
 - A guessed heat multiplier or a guessed bloom iteration count. The tests those have to pass are stated with the lamp. The missing numbers are not.
 - Text at luminance 0.865, text sat on 4.5:1, and a second text lightness. The legal text color is the bright end of the band under the stroke.
-- Saturated `#ff8300` on buttons, sliders, or keywords.
+- A hue on the chrome, or an unpainted stroke that is not white. `Paint` may still choose a color.
 - Vignette, grain, chromatic aberration, depth of field, ambient occlusion, reflections, and god rays. Weaker than the lamp, or dependent on surfaces the sheet does not have.
 - A particle nib. The hot cap is the nib.
 - Lemon yellow, purple accents, Georgia, and uppercase tracked labels. They fight the single lamp or the hierarchy.

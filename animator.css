@@ -8,10 +8,10 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #240d00;
-  color: #a7a49e;
+  background: #000000;
+  color: #e8e8e8;
   color-scheme: dark;
-  font-family: system-ui, sans-serif;
+  font-family: system-ui, "Segoe UI", sans-serif;
   font-size: 14px;
   font-weight: 400;
 }
@@ -22,96 +22,187 @@ html, body {
   display: flex;
   width: 100vw;
   height: 100vh;
-  background: #240d00;
-  color: #a7a49e;
-  font-family: system-ui, sans-serif;
+  background: #000000;
+  color: #e8e8e8;
+  font-family: system-ui, "Segoe UI", sans-serif;
   font-size: 14px;
   font-weight: 400;
 }
 
-/* Left column: the code editor. 34vw, never a peer of the sheet. */
+/* Left column: the code editor. 34vw, never a peer of the sheet.
+   Width eases. The panel inside keeps its open width so the text does not
+   reflow while the column is clipping shut. */
 .code-col {
-  width: 34vw;
-  min-width: 320px;
+  width: clamp(320px, 34vw, 480px);
+  min-width: 0;
   max-width: 480px;
   flex-shrink: 0;
   display: flex;
-  background: #240d00;
+  overflow: hidden;
+  background: #000000;
+  transition: width 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* The code column stays in the DOM when collapsed, so CodeMirror keeps its
-   state; hiding it gives the right column the full width. */
-.app.code-hidden .code-col { display: none; }
+/* Width is the only value that changes. max-width stays 480px. Setting it to 0
+   here clamps the used width in one frame, so the close would snap while the
+   open still eased. */
+.app.code-hidden .code-col {
+  width: 0;
+}
 
-/* Transport buttons, the Code button, and the control that closes the column.
-   Inactive: weight 400 and a 1px border. The active transport button adds
-   weight and a 2px border. Reset is never given the active class. */
+/* Capsules. One 1px stroke in every state, so the active control does not
+   change size. The active transport button is the off-white fill.
+   Reset is never active. */
 .icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-sizing: border-box;
+  height: 44px;
   min-width: 44px;
-  min-height: 44px;
   padding: 0 16px;
-  background: #4f2400;
-  color: #a7a49e;
-  border: 1px solid #a7a49e;
-  border-radius: 0;
+  gap: 8px;
+  background: #2e2e2e;
+  color: #e8e8e8;
+  border: 1px solid #e8e8e8;
+  border-radius: 22px;
+  box-shadow: none;
   cursor: pointer;
-  font-family: system-ui, sans-serif;
+  font-family: inherit;
   font-size: 14px;
-  font-weight: 400;
-  line-height: 1.2;
+  font-weight: 500;
+  line-height: 1;
   white-space: nowrap;
+  transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1),
+    color 160ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 160ms cubic-bezier(0.2, 0, 0, 1);
 }
-.icon-btn:hover { background: #592a00; }
+.icon-btn:active { background: #161616; }
 
-.icon-btn.is-active {
-  background: #4f2400;
-  border: 2px solid #a7a49e;
-  color: #a7a49e;
+.btn-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  background: currentColor;
+  -webkit-mask-image: var(--mark);
+  mask-image: var(--mark);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: 16px 16px;
+  mask-size: 16px 16px;
+}
+.icon-play {
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='black' d='M5.2 2.9c-.5-.3-1.1.1-1.1.6v9c0 .5.6.9 1.1.6l7.4-4.5c.4-.3.4-.9 0-1.2z'/%3E%3C/svg%3E");
+}
+.icon-pause {
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3.2' y='2.8' width='3.1' height='10.4' rx='0.8' fill='black'/%3E%3Crect x='9.7' y='2.8' width='3.1' height='10.4' rx='0.8' fill='black'/%3E%3C/svg%3E");
+}
+.icon-reset {
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M12.8 8.2a4.8 4.8 0 1 1-1.4-3.4' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'/%3E%3Cpath d='M11.4 2.4v3.1H8.3' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.icon-code {
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6.2 3.4 3 8l3.2 4.6M9.8 3.4 13 8l-3.2 4.6' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.icon-hide {
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M10.2 3.4 5.6 8l4.6 4.6' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.icon-btn.is-active .btn-icon {
+  animation: icon-arrive 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes icon-arrive {
+  from { transform: scale(0.84); }
+  to { transform: scale(1); }
+}
+
+.icon-btn.is-active,
+.transport.is-playing {
+  background: #ffffff;
+  color: #000000;
+  border-color: #ffffff;
   font-weight: 600;
 }
-.icon-btn.is-active:hover { background: #592a00; }
+.icon-btn.is-active:active,
+.transport.is-playing:active {
+  background: #cfcfcf;
+  border-color: #cfcfcf;
+  color: #000000;
+}
+
+.swap {
+  display: grid;
+}
+.swap > * {
+  grid-area: 1 / 1;
+  transition: opacity 200ms cubic-bezier(0.2, 0, 0, 1),
+    transform 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+.transport .icon-play,
+.transport .word-play {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.transport.is-paused .icon-pause,
+.transport.is-paused .word-pause {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+.transport.is-paused .icon-play,
+.transport.is-paused .word-play {
+  opacity: 1;
+  transform: none;
+}
+.transport { font-weight: 600; }
+.word-swap {
+  min-width: 6ch;
+  justify-items: start;
+}
 
 /* ── Code panel (left column) ───────────────────────────────────────────── */
 
 .code-panel {
-  flex: 1;
-  min-width: 0;
+  width: clamp(320px, 34vw, 480px);
+  min-width: 320px;
+  max-width: 480px;
+  flex: none;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #240d00;
+  background: #000000;
 }
 .code-header {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 10px 14px 8px;
+  background: #000000;
+}
+.code-title-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 14px;
-  background: #240d00;
-}
-.code-heading {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
   min-width: 0;
 }
 .code-title {
-  color: #a7a49e;
-  font-family: system-ui, sans-serif;
-  font-size: 14px;
+  color: #e8e8e8;
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: 16px;
   font-weight: 600;
+  line-height: 1.25;
   letter-spacing: 0;
 }
 .code-hint {
-  color: #a7a49e;
-  font-family: system-ui, sans-serif;
-  font-size: 14px;
+  margin: 0;
+  color: #9a9a9a;
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: 13px;
   font-weight: 400;
-  line-height: 1.4;
+  line-height: 1.45;
+  max-width: 36em;
 }
 
 /* Wrapper holding the editor. */
@@ -120,7 +211,7 @@ html, body {
   min-height: 0;
   position: relative;
   display: flex;
-  background: #240d00;
+  background: #000000;
 }
 /* CodeMirror mount node: grows to fill the panel. */
 .code-editor {
@@ -128,39 +219,89 @@ html, body {
   min-height: 0;
   display: flex;
   overflow: hidden;
-  background: #240d00;
+  background: #000000;
 }
 .code-editor .cm-editor { width: 100%; height: 100%; }
-.code-editor .cm-scroller { scrollbar-color: #a7a49e #240d00; }
+.code-editor .cm-scroller { scrollbar-color: #e8e8e8 #000000; }
 
 /* Collapsible reference of the built-ins available to draw functions. */
 .reference {
   margin: 8px 14px 12px;
-  border: 1px solid #441e00;
-  border-radius: 0;
-  background: #240d00;
+  border: 1px solid #6e6e6e;
+  border-radius: 8px;
+  background: #000000;
   overflow: hidden;
+  flex-shrink: 0;
+  interpolate-size: allow-keywords;
+}
+/* The list eases to a definite height, both ways. height: auto runs past the
+   space the column can show, so the edge hits the bottom in the first moments
+   and the rest of the travel is clipped. This height is the whole visible
+   travel, and the list scrolls inside it. The editor keeps the room above. */
+.reference::details-content {
+  height: 0;
+  overflow: hidden;
+  transition: height 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    content-visibility 360ms allow-discrete;
+}
+.reference[open]::details-content {
+  height: min(320px, 42vh);
+}
+@starting-style {
+  .reference[open]::details-content {
+    height: 0;
+  }
 }
 .reference-summary {
-  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  list-style: none;
   cursor: pointer;
-  color: #a7a49e;
-  font-family: system-ui, sans-serif;
+  color: #e8e8e8;
+  font-family: inherit;
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 500;
   user-select: none;
+  transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1),
+    color 160ms cubic-bezier(0.2, 0, 0, 1);
 }
-.reference-summary:hover { background: #441e00; }
+.reference-summary::-webkit-details-marker { display: none; }
+.reference-summary::before {
+  content: "";
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.4 10.6 8 6 12.6' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  -webkit-mask-image: var(--mark);
+  mask-image: var(--mark);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: 16px 16px;
+  mask-size: 16px 16px;
+  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+.reference[open] .reference-summary::before { transform: rotate(90deg); }
 .reference-body {
+  height: 100%;
+  overflow: auto;
   padding: 4px 12px 10px;
-  border-top: 1px solid #441e00;
+  border-top: 1px solid #6e6e6e;
+  scrollbar-width: thin;
+  scrollbar-color: #e8e8e8 #000000;
 }
 .reference-group { margin-top: 8px; }
 .reference-group-title {
-  color: #a7a49e;
-  font-family: system-ui, sans-serif;
-  font-size: 14px;
-  font-weight: 400;
+  color: #e8e8e8;
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
   text-transform: none;
   letter-spacing: 0;
   margin-bottom: 4px;
@@ -173,16 +314,17 @@ html, body {
   padding: 1px 0;
 }
 .reference-sig {
-  color: #a7a49e;
+  color: #e8e8e8;
   font-family: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, monospace;
   font-size: 13px;
   white-space: pre;
 }
 .reference-desc {
-  color: #a7a49e;
-  font-family: system-ui, sans-serif;
-  font-size: 14px;
+  color: #9a9a9a;
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: 13px;
   font-weight: 400;
+  line-height: 1.45;
 }
 
 /* ── Animation area (right column) ──────────────────────────────────────── */
@@ -196,7 +338,7 @@ html, body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: #240d00;
+  background: #000000;
 }
 
 .canvas-area {
@@ -211,7 +353,7 @@ html, body {
   /* Room for the 2px focus ring, offset 2px, so the square's edge does not clip it.
      The padding is the same ground as the page, so the sheet still has no frame. */
   padding: 6px;
-  background: #240d00;
+  background: #000000;
   container-type: size;
 }
 
@@ -227,11 +369,11 @@ html, body {
   z-index: 9;
   margin: 0;
   padding: 10px 12px;
-  background: #3a1900;
-  border: 1px solid #e25c4a;
-  border-radius: 0;
-  color: #a7a49e;
-  font-family: system-ui, sans-serif;
+  background: #161616;
+  border: 1px solid #ffffff;
+  border-radius: 8px;
+  color: #e8e8e8;
+  font-family: system-ui, "Segoe UI", sans-serif;
   font-size: 14px;
   font-weight: 400;
   line-height: 1.45;
@@ -247,6 +389,20 @@ html, body {
   top: 12px;
   left: 12px;
   z-index: 10;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px);
+  transition: opacity 200ms cubic-bezier(0.2, 0, 0, 1),
+    transform 200ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 160ms cubic-bezier(0.2, 0, 0, 1),
+    color 160ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+.reveal-code.is-shown {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  transition-delay: 160ms, 160ms, 0s, 0s, 0s;
 }
 
 /* A centred square that fits the (possibly non-square) animation area. Give your
@@ -254,7 +410,7 @@ html, body {
 .canvas {
   width: min(100cqw, 100cqh);
   height: min(100cqw, 100cqh);
-  background: #240d00;
+  background: #000000;
 }
 
 /* The full pointer map. Present for assistive technology, not drawn on the sheet. */
@@ -276,60 +432,320 @@ html, body {
 .control-panel {
   flex-shrink: 0;
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 12px 16px;
+  background: #242424;
+  color: #e8e8e8;
+}
+
+/* The sentence is its own line so it cannot push a slider off the row. */
+.turn-hint {
+  flex: none;
+  margin: 0;
+  max-width: 40em;
+  color: #9a9a9a;
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+/* Picture group, then time group. A narrow window wraps a whole group. */
+.control-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 12px 32px;
+  min-width: 0;
+}
+
+.control-group {
+  display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px 16px;
-  padding: 12px 16px;
-  background: #441e00;
-  color: #a7a49e;
-}
-
-.turn-hint {
-  flex: 1 1 16rem;
-  align-self: center;
-  margin: 0;
-  color: #a7a49e;
-  font-family: system-ui, sans-serif;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.4;
+  min-width: 0;
 }
 
 .control-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  color: #a7a49e;
-  font-family: system-ui, sans-serif;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  color: #e8e8e8;
+  font-family: inherit;
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0;
   text-transform: none;
 }
 
 .control-field input[type="range"] {
-  width: 148px;
-  accent-color: #a7a49e;
+  /* 44px is the hit area. The capsule and the thumb are painted on this
+     input, so the keyboard and a click on the track stay with it.
+     --slider-progress is the filled fraction, set from the current value. */
+  --slider-rail: 8px;
+  --slider-thumb: 22px;
+  --slider-progress: 0%;
+  width: clamp(9rem, 18vw, 14rem);
+  max-width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  background: transparent;
+  border: 0;
   cursor: pointer;
 }
-
-.drawing-field { min-width: 168px; }
-
-.drawing-select {
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 10px;
-  background: #4f2400;
-  color: #a7a49e;
-  border: 1px solid #a7a49e;
-  border-radius: 0;
-  font-family: system-ui, sans-serif;
-  font-size: 14px;
-  font-weight: 400;
-  text-transform: none;
-  letter-spacing: 0;
+.control-field input[type="range"]::-webkit-slider-runnable-track {
+  box-sizing: border-box;
+  height: var(--slider-rail);
+  border: 1px solid #e8e8e8;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    #ffffff var(--slider-progress),
+    #000000 var(--slider-progress)
+  );
 }
-.drawing-select:hover { background: #592a00; }
+.control-field input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--slider-thumb);
+  height: var(--slider-thumb);
+  margin-top: calc((var(--slider-rail) - var(--slider-thumb)) / 2);
+  box-sizing: border-box;
+  border: 2px solid #000000;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+.control-field input[type="range"]::-moz-range-track {
+  box-sizing: border-box;
+  height: var(--slider-rail);
+  border: 1px solid #e8e8e8;
+  border-radius: 999px;
+  background: #000000;
+}
+.control-field input[type="range"]::-moz-range-progress {
+  height: var(--slider-rail);
+  border: 0;
+  border-radius: 999px;
+  background: #ffffff;
+}
+.control-field input[type="range"]::-moz-range-thumb {
+  width: var(--slider-thumb);
+  height: var(--slider-thumb);
+  box-sizing: border-box;
+  border: 2px solid #000000;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+.control-field input[type="range"]::-moz-focus-outer {
+  border: 0;
+}
+
+.drawing-field { min-width: 9.25rem; position: relative; }
+
+.drawing-menu { position: relative; }
+
+.drawing-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  height: 44px;
+  padding: 0 14px 0 16px;
+  background: #2e2e2e;
+  color: #e8e8e8;
+  border: 1px solid #e8e8e8;
+  border-radius: 22px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+  z-index: 22;
+  transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 160ms cubic-bezier(0.2, 0, 0, 1),
+    color 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+.drawing-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-chevron {
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.4 6 8 10.6 12.6 6' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+.drawing-menu.is-open .menu-chevron { transform: rotate(180deg); }
+
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.drawing-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: min(320px, 50vh);
+  overflow: auto;
+  margin: 0;
+  padding: 6px;
+  background: #242424;
+  color: #e8e8e8;
+  border: 1px solid #e8e8e8;
+  border-radius: 16px;
+  box-shadow: none;
+  transform-origin: bottom center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(6px);
+  scrollbar-width: thin;
+  scrollbar-color: #e8e8e8 #242424;
+  transition: opacity 180ms cubic-bezier(0.2, 0, 0, 1),
+    transform 180ms cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s linear 180ms;
+}
+.drawing-menu.is-open .drawing-list {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition: opacity 180ms cubic-bezier(0.2, 0, 0, 1),
+    transform 180ms cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s;
+}
+.drawing-option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #e8e8e8;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms cubic-bezier(0.2, 0, 0, 1),
+    color 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+.drawing-option.is-current {
+  background: #ffffff;
+  color: #000000;
+}
+.drawing-option-new {
+  margin-top: 4px;
+  border-top: 1px solid #6e6e6e;
+  border-radius: 0 0 10px 10px;
+  padding-top: 4px;
+  min-height: 40px;
+}
+
+@media (hover: hover) {
+  .icon-btn:hover {
+    background: #3a3a3a;
+    border-color: #ffffff;
+    color: #ffffff;
+  }
+  .icon-btn:hover:active {
+    background: #161616;
+    border-color: #ffffff;
+    color: #ffffff;
+  }
+  .icon-btn.is-active:hover,
+  .transport.is-playing:hover {
+    background: #e0e0e0;
+    color: #000000;
+    border-color: #e0e0e0;
+  }
+  .icon-btn.is-active:hover:active,
+  .transport.is-playing:hover:active {
+    background: #cfcfcf;
+    color: #000000;
+    border-color: #cfcfcf;
+  }
+  .drawing-trigger:hover {
+    background: #3a3a3a;
+    border-color: #ffffff;
+    color: #ffffff;
+  }
+  .drawing-trigger:hover .menu-chevron { transform: translateY(1px); }
+  .drawing-menu.is-open .drawing-trigger:hover .menu-chevron {
+    transform: rotate(180deg) translateY(-1px);
+  }
+  .drawing-option:hover {
+    background: #3a3a3a;
+    color: #ffffff;
+  }
+  .drawing-option.is-current:hover {
+    background: #e0e0e0;
+    color: #000000;
+  }
+  .reference-summary:hover {
+    background: #242424;
+    color: #ffffff;
+  }
+  .control-field input[type="range"]:hover::-webkit-slider-thumb,
+  .control-field input[type="range"]:hover::-moz-range-thumb {
+    transform: scale(1.12);
+  }
+}
+
+@media (forced-colors: active) {
+  .icon-btn,
+  .drawing-trigger,
+  .drawing-option {
+    border-color: ButtonText;
+    background-color: ButtonFace;
+    color: ButtonText;
+    box-shadow: none;
+  }
+  .drawing-select {
+    appearance: auto;
+  }
+  .control-field input[type="range"]::-webkit-slider-runnable-track,
+  .control-field input[type="range"]::-moz-range-track {
+    border-color: ButtonText;
+    background: transparent;
+  }
+  .control-field input[type="range"]::-webkit-slider-thumb,
+  .control-field input[type="range"]::-moz-range-thumb {
+    background: ButtonText;
+  }
+}
 
 .control-actions {
   display: flex;
@@ -351,6 +767,28 @@ input:focus-visible,
 canvas:focus-visible,
 summary:focus-visible,
 .code-editor .cm-editor:has(:focus-visible) {
-  outline: 2px solid #f3efe6;
+  outline: 2px solid #ffffff;
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-btn,
+  .icon-btn.is-active .btn-icon,
+  .reference-summary,
+  .reference-summary::before,
+  .code-col,
+  .reference,
+  .reference::details-content,
+  .reveal-code,
+  .reveal-code.is-shown,
+  .swap > *,
+  .menu-chevron,
+  .drawing-list,
+  .drawing-trigger,
+  .drawing-option,
+  .control-field input[type="range"]::-webkit-slider-thumb,
+  .control-field input[type="range"]::-moz-range-thumb {
+    animation: none;
+    transition: none;
+  }
 }

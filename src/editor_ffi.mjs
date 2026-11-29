@@ -60,10 +60,10 @@ function loadCodeMirror() {
     import(`https://esm.sh/@lezer/highlight@1`),
   ]).then(([view, state, commands, language, autocomplete, highlight]) => {
     const { tags: t } = highlight;
-    const ink = "#a7a49e";
+    const ink = "#e8e8e8";
     const theme = view.EditorView.theme(
       {
-        "&": { color: ink, backgroundColor: "#240d00", height: "100%" },
+        "&": { color: ink, backgroundColor: "#000000", height: "100%" },
         ".cm-content": {
           fontFamily:
             'ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, monospace',
@@ -72,26 +72,26 @@ function loadCodeMirror() {
           caretColor: ink,
         },
         ".cm-gutters": {
-          backgroundColor: "#240d00",
+          backgroundColor: "#000000",
           color: ink,
           border: "none",
           fontFamily:
             'ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, monospace',
           fontSize: "13px",
         },
-        ".cm-activeLine": { backgroundColor: "#3a1900" },
-        ".cm-activeLineGutter": { backgroundColor: "#3a1900" },
-        "&.cm-focused .cm-matchingBracket": { backgroundColor: "#441e00" },
+        ".cm-activeLine": { backgroundColor: "#161616" },
+        ".cm-activeLineGutter": { backgroundColor: "#161616" },
+        "&.cm-focused .cm-matchingBracket": { backgroundColor: "#242424" },
         ".cm-scroller": {
           overflow: "auto",
           outline: "none",
-          scrollbarColor: "#a7a49e #240d00",
+          scrollbarColor: "#9a9a9a #000000",
         },
         // The page draws the ring on keyboard focus. This replaces the old
         // 1px #6a6aaa outline, including for a click, which shows no ring.
         "&.cm-focused": { outline: "none" },
         "&:has(:focus-visible)": {
-          outline: "2px solid #f3efe6",
+          outline: "2px solid #ffffff",
           outlineOffset: "2px",
         },
       },
@@ -99,7 +99,7 @@ function loadCodeMirror() {
     );
     const highlightStyle = language.HighlightStyle.define([
       { tag: t.keyword, color: ink },
-      { tag: t.comment, color: ink, fontStyle: "italic" },
+      { tag: t.comment, color: "#9a9a9a", fontStyle: "italic" },
       { tag: t.string, color: ink },
       { tag: t.number, color: ink },
       { tag: [t.atom, t.bool], color: ink },

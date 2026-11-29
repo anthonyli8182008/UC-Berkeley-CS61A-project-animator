@@ -48,7 +48,7 @@ const speed_max = 2.0
 
 const normal_speed = 1.0
 
-const path_color = "#ff8300"
+const path_color = "#ffffff"
 
 const new_drawing_source =
   "fn draw(shape_slider: Int) -> List(Path) {
@@ -76,6 +76,7 @@ pub type Model {
     // Bumped when the drawing menu must be recreated, so cancelling "new
     // drawing" puts the selection back on the open drawing.
     menu_key: Int,
+    menu_open: Bool,
   )
 }
 
@@ -86,6 +87,8 @@ pub type Msg {
   SetSpeed(String)
   SelectDrawing(String)
   CreateDrawing(String)
+  ToggleMenu
+  CloseMenu
   Play
   Pause
   Reset
@@ -106,6 +109,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       paused: False,
       library: library,
       menu_key: 0,
+      menu_open: False,
     ),
     // Mount the open drawing, then evaluate it so the canvas animates at the
     // speed the renderer already starts at (normal speed, 1).
@@ -197,7 +201,8 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         )
       }
 
-    SelectDrawing(name) ->
+    SelectDrawing(name) -> {
+      let model = Model(..model, menu_open: False)
       case name == "" {
         True -> #(
           model,
@@ -207,17 +212,29 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         )
         False -> open_drawing(model, name)
       }
+    }
 
     CreateDrawing(raw) ->
       case string.trim(raw) == "" {
         // Cancelled: recreate the menu so it shows the drawing that is open.
-        True -> #(Model(..model, menu_key: model.menu_key + 1), effect.none())
+        True -> #(
+          Model(..model, menu_key: model.menu_key + 1, menu_open: False),
+          effect.none(),
+        )
         False -> {
           let library = data.add_drawing(model.library, raw, new_drawing_source)
-          let model = Model(..model, menu_key: model.menu_key + 1)
+          let model =
+            Model(..model, menu_key: model.menu_key + 1, menu_open: False)
           show_drawing(model, library, new_drawing_source)
         }
       }
+
+    ToggleMenu -> #(
+      Model(..model, menu_open: !model.menu_open),
+      effect.none(),
+    )
+
+    CloseMenu -> #(Model(..model, menu_open: False), effect.none())
 
     Play -> {
       let rate = case model.speed == 0.0 {
@@ -307,8 +324,12 @@ pub fn view(model: Model) -> Element(Msg) {
   }
   // The code column still exists even when hidden (CSS collapses it) so the
   // mounted CodeMirror editor keeps its state across show/hide.
+  let column = case model.code_open {
+    True -> [attr.class("code-col")]
+    False -> [attr.class("code-col"), attr.attribute("inert", "true")]
+  }
   html.div([attr.class(app_class)], [
-    html.div([attr.class("code-col")], [
+    html.div(column, [
       editor.view_panel(ToggleCode),
     ]),
     view_anim(model),
@@ -351,19 +372,23 @@ fn view_error(model: Model) -> Element(Msg) {
 // right pane. Nothing is rendered while the column is already showing (its own
 // header holds the button that hides it).
 fn view_reveal_code(model: Model) -> Element(Msg) {
-  case model.code_open {
-    True -> element.none()
-    False ->
-      html.button(
-        [
-          attr.class("icon-btn reveal-code"),
-          attr.attribute("type", "button"),
-          attr.attribute("title", "Show code"),
-          event.on_click(ToggleCode),
-        ],
-        [html.text("Code")],
-      )
+  let class = case model.code_open {
+    True -> "icon-btn reveal-code"
+    False -> "icon-btn reveal-code is-shown"
   }
+  html.button(
+    [
+      attr.class(class),
+      attr.attribute("type", "button"),
+      attr.attribute("title", "Show code"),
+      attr.attribute("aria-hidden", case model.code_open {
+        True -> "true"
+        False -> "false"
+      }),
+      event.on_click(ToggleCode),
+    ],
+    [glyph("icon-code"), html.text("Code")],
+  )
 }
 
 fn view_controls(model: Model) -> Element(Msg) {
@@ -371,41 +396,96 @@ fn view_controls(model: Model) -> Element(Msg) {
     html.p([attr.class("turn-hint")], [
       html.text("Drag to turn the sheet. Scroll to move in or out."),
     ]),
-    view_drawing_menu(model),
-    slider(
-      label: "Shape " <> int.to_string(model.shape_slider),
-      value: int.to_string(model.shape_slider),
-      min: int.to_string(shape_min),
-      max: int.to_string(shape_max),
-      step: "1",
-      test_id: "shape-slider",
-      on_value: SetShape,
-    ),
-    slider(
-      label: "Speed " <> float.to_string(model.speed),
-      value: float.to_string(model.speed),
-      min: float.to_string(speed_min),
-      max: float.to_string(speed_max),
-      step: "0.1",
-      test_id: "speed-slider",
-      on_value: SetSpeed,
-    ),
-    html.div([attr.class("control-actions")], [
-      control_button("Play", "Play from the current time", !model.paused, Play),
-      control_button("Pause", "Pause the animation", model.paused, Pause),
-      control_button(
-        "Reset",
-        "Restart the animation from the beginning",
-        False,
-        Reset,
-      ),
+    // Picture controls change the drawing. Time controls change the clock.
+    // Each group wraps whole, so a narrow band never splits a slider from its label.
+    html.div([attr.class("control-tools")], [
+      html.div([attr.class("control-group")], [
+        view_drawing_menu(model),
+        slider(
+          label: "Shape " <> int.to_string(model.shape_slider),
+          value: int.to_string(model.shape_slider),
+          min: int.to_string(shape_min),
+          max: int.to_string(shape_max),
+          step: "1",
+          test_id: "shape-slider",
+          on_value: SetShape,
+        ),
+      ]),
+      html.div([attr.class("control-group")], [
+        slider(
+          label: "Speed " <> float.to_string(model.speed),
+          value: float.to_string(model.speed),
+          min: float.to_string(speed_min),
+          max: float.to_string(speed_max),
+          step: "0.1",
+          test_id: "speed-slider",
+          on_value: SetSpeed,
+        ),
+        html.div([attr.class("control-actions")], [
+          transport_button(model),
+          control_button(
+            "Reset",
+            "Restart the animation from the beginning",
+            "icon-reset",
+            False,
+            Reset,
+          ),
+        ]),
+      ]),
     ]),
   ])
+}
+
+fn transport_button(model: Model) -> Element(Msg) {
+  let #(class, action, name, title) = case model.paused {
+    True -> #(
+      "icon-btn transport is-paused",
+      Play,
+      "Play",
+      "Play from the current time",
+    )
+    False -> #(
+      "icon-btn transport is-playing",
+      Pause,
+      "Pause",
+      "Pause the animation",
+    )
+  }
+  html.button(
+    [
+      attr.class(class),
+      attr.attribute("type", "button"),
+      attr.attribute("title", title),
+      attr.attribute("aria-label", name),
+      event.on_click(action),
+    ],
+    [
+      html.span([attr.class("swap"), attr.attribute("aria-hidden", "true")], [
+        glyph("icon-play"),
+        glyph("icon-pause"),
+      ]),
+      html.span(
+        [attr.class("swap word-swap"), attr.attribute("aria-hidden", "true")],
+        [
+          html.span([attr.class("word-play")], [html.text("Play")]),
+          html.span([attr.class("word-pause")], [html.text("Pause")]),
+        ],
+      ),
+    ],
+  )
+}
+
+fn glyph(name: String) -> Element(msg) {
+  html.span(
+    [attr.class("btn-icon " <> name), attr.attribute("aria-hidden", "true")],
+    [],
+  )
 }
 
 fn control_button(
   label: String,
   title: String,
+  icon: String,
   active: Bool,
   msg: Msg,
 ) -> Element(Msg) {
@@ -420,8 +500,43 @@ fn control_button(
       attr.attribute("type", "button"),
       event.on_click(msg),
     ],
-    [html.text(label)],
+    [glyph(icon), html.text(label)],
   )
+}
+
+fn ratio_percent(value: Float, low: Float, high: Float) -> String {
+  let span = high -. low
+  case span == 0.0 {
+    True -> "0"
+    False -> {
+      let clamped = case value <. low {
+        True -> low
+        False ->
+          case value >. high {
+            True -> high
+            False -> value
+          }
+      }
+      float.to_string({ clamped -. low } /. span *. 100.0)
+    }
+  }
+}
+
+// The filled fraction of a slider, for the capsule track. The input itself
+// stays a native range, so this number only paints the track.
+fn progress_percent(value: String, min: String, max: String) -> String {
+  case parse_rate(value) {
+    Error(Nil) -> "0"
+    Ok(v) ->
+      case parse_rate(min) {
+        Error(Nil) -> "0"
+        Ok(lo) ->
+          case parse_rate(max) {
+            Error(Nil) -> "0"
+            Ok(hi) -> ratio_percent(v, lo, hi)
+          }
+      }
+  }
 }
 
 fn slider(
@@ -442,6 +557,10 @@ fn slider(
       attr.step(step),
       attr.value(value),
       attr.attribute("data-test-id", test_id),
+      attr.attribute(
+        "style",
+        "--slider-progress: " <> progress_percent(value, min, max) <> "%",
+      ),
       event.on_input(on_value),
       event.on_change(on_value),
     ]),
@@ -449,14 +568,102 @@ fn slider(
 }
 
 fn view_drawing_menu(model: Model) -> Element(Msg) {
-  html.label([attr.class("control-field drawing-field")], [
-    html.span([], [html.text("Drawing")]),
-    // Keyed so cancelling the new-drawing prompt rebuilds the select on the
-    // drawing that is actually open.
-    keyed.element("div", [], [
-      #(int.to_string(model.menu_key), drawing_select(model)),
+  let menu_class = case model.menu_open {
+    True -> "drawing-menu is-open"
+    False -> "drawing-menu"
+  }
+  let expanded = case model.menu_open {
+    True -> "true"
+    False -> "false"
+  }
+  html.div([attr.class("control-field drawing-field")], [
+    html.span([attr.id("drawing-label")], [html.text("Drawing")]),
+    html.div([attr.class(menu_class)], [
+      keyed.element("div", [], [
+        #(int.to_string(model.menu_key), drawing_select(model)),
+      ]),
+      case model.menu_open {
+        True ->
+          html.button(
+            [
+              attr.class("menu-backdrop"),
+              attr.attribute("type", "button"),
+              attr.attribute("aria-label", "Close the drawing menu"),
+              event.on_click(CloseMenu),
+            ],
+            [],
+          )
+        False -> element.none()
+      },
+      html.button(
+        [
+          attr.class("drawing-trigger"),
+          attr.attribute("type", "button"),
+          attr.attribute("aria-haspopup", "listbox"),
+          attr.attribute("aria-expanded", expanded),
+          attr.attribute("aria-labelledby", "drawing-label"),
+          event.on_click(ToggleMenu),
+        ],
+        [
+          html.span([attr.class("drawing-name")], [
+            html.text(model.library.open),
+          ]),
+          html.span(
+            [
+              attr.class("btn-icon menu-chevron"),
+              attr.attribute("aria-hidden", "true"),
+            ],
+            [],
+          ),
+        ],
+      ),
+      html.div(
+        [
+          attr.class("drawing-list"),
+          attr.attribute("role", "listbox"),
+          attr.attribute("aria-label", "Drawings"),
+        ],
+        list.append(
+          list.map(model.library.drawings, fn(drawing) {
+            drawing_option(drawing.name, model.library.open)
+          }),
+          [
+            html.button(
+              [
+                attr.class("drawing-option drawing-option-new"),
+                attr.attribute("type", "button"),
+                attr.attribute("role", "option"),
+                event.on_click(SelectDrawing("")),
+              ],
+              [html.text("New drawing…")],
+            ),
+          ],
+        ),
+      ),
     ]),
   ])
+}
+
+fn drawing_option(name: String, open: String) -> Element(Msg) {
+  let current = name == open
+  let class = case current {
+    True -> "drawing-option is-current"
+    False -> "drawing-option"
+  }
+  let selected = case current {
+    True -> "true"
+    False -> "false"
+  }
+  html.button(
+    [
+      attr.class(class),
+      attr.attribute("type", "button"),
+      attr.attribute("role", "option"),
+      attr.attribute("aria-selected", selected),
+      event.on_click(SelectDrawing(name)),
+    ],
+    [html.text(name)],
+  )
 }
 
 fn drawing_select(model: Model) -> Element(Msg) {
@@ -472,8 +679,11 @@ fn drawing_select(model: Model) -> Element(Msg) {
     })
   html.select(
     [
-      attr.class("drawing-select"),
+      attr.class("drawing-select visually-hidden"),
+      attr.id("drawing-select"),
       attr.attribute("data-test-id", "drawing-select"),
+      attr.attribute("tabindex", "-1"),
+      attr.attribute("aria-hidden", "true"),
       attr.value(model.library.open),
       event.on_change(SelectDrawing),
     ],

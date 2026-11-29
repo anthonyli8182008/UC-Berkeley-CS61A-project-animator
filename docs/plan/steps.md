@@ -8,7 +8,7 @@ The app to look at is this one, at `gleam dev` and http://localhost:8000. Do not
 
 ## Limits that apply to every step
 
-- Do not edit `test/`. After any Gleam change, `gleam test` must pass. Those tests look for `<canvas id="animation-canvas">`, `#code-editor`, `data-test-id="shape-slider"`, `data-test-id="speed-slider"`, and `<select data-test-id="drawing-select">` in the view. The code column may start closed. The editor stays in the view either way: `.app.code-hidden .code-col { display: none }` hides it and leaves the node mounted. Do not remove the node to close the column.
+- Do not edit `test/`. After any Gleam change, `gleam test` must pass. Those tests look for `<canvas id="animation-canvas">`, `#code-editor`, `data-test-id="shape-slider"`, `data-test-id="speed-slider"`, and `<select data-test-id="drawing-select">` in the view. The code column may start closed. The editor stays in the view either way: a closed column has width 0 and stays mounted. Do not remove the node to close the column.
 - Do not change the fields of `Point`, `Line`, or `Path`. Do not change `eval`, `apply`, or the pattern match that implements them in `src/evaluator.gleam`. This lamp build does not add a `Shape` variant. Solid shapes are the later language in `docs/plan/3d-language.md`, added as variants the way `AGENTS.md` allows.
 - Do not clear `localStorage`, and do not rewrite drawings stored under `animator-library`. The retimed fan is only the source in `examples.all`, which loads when that key has never been stored.
 - Do not add three.js, WebGPU, a bundler, or a package. Shaders live as strings in `src/canvas.mjs`. `render.gleam` already calls `setDrawing`, `setSpeed`, and `resetClock` by those export names. Keep the exports. Pointer motion stays inside `canvas.mjs` and does not become a Gleam message.
@@ -36,19 +36,19 @@ Do this first. The current 2D loop keeps drawing, so the page can be checked bef
 
 In `animator.css`:
 
-- Page, code column, editor ground, and the canvas element’s background are `#240d00`. The control panel is `#441e00`. Buttons and the select are `#4f2400`, and their hover fill is `#592a00`. Text, slider `accent-color`, and control borders are `#a7a49e`. There is one text color.
+- Page, code column, editor ground, and the canvas element’s background are `#000000`. The control panel is `#242424`. Buttons are `#2e2e2e`, and their hover fill is `#3a3a3a`. Text, icons, and control borders are `#e8e8e8`. Sentences that are not controls are `#9a9a9a`.
 - Remove the navy grounds, the Georgia titles, the `#3a3a5e` rules, the uppercase labels, and the tracked small caps. Group titles in the built-ins list stay sentence case, which means taking `text-transform: uppercase` off `.reference-group-title` and off the control labels.
-- Interface type is `system-ui` at 14 px, weight 400. The program and the built-in signatures are `ui-monospace` at 13 px. The active transport button and the code-column title are weight 600.
-- The open code column is `34vw`, minimum 320 px, maximum 480 px. The existing `.app.code-hidden .code-col { display: none }` stays.
+- Interface type is `system-ui`: the column title at 16 px weight 600, labels and controls at 14 px weight 500, and sentences at 13 px weight 400. The program and the built-in signatures are `ui-monospace` at 13 px. The active transport label is weight 600.
+- The open code column is `34vw`, minimum 320 px, maximum 480 px. Opening and closing both ease the width over 360 ms and leave the node mounted. The closed rule does not set `max-width: 0`. The built-ins list eases between closed and `min(320px, 42vh)` over that same 360 ms, and scrolls inside the open height. `prefers-reduced-motion: reduce` makes those changes instant.
 - The control panel stays a bottom band. It does not shrink away and does not cover the square. When the window is short, the square gives up size first. The panel may wrap.
-- Play, Pause, Reset, the Code button, and the control that closes the column are at least 44 px tall. Inactive buttons are weight 400 and a 1 px `#a7a49e` border. The active transport button is weight 600 and a 2 px `#a7a49e` border. Reset is never the active one. Play starts active.
-- Focus is a 2 px solid `#f3efe6` outline, offset 2 px, on buttons, the select, both sliders, the editor, the reveal control, and the canvas. Use `:focus-visible` so the ring is absent until focus moves. Do not use a glow, and do not use `#ff8300` for the ring or for any control.
+- Play and Pause are one capsule at least 44 px tall. While the drawing runs it reads Pause and is filled white, with black text. While paused it reads Play and is outlined. The icon and the word crossfade in 200 ms. Reset, Code, and Hide stay their own capsules, with one 1 px stroke and a 16 px mark beside the word. Reset is never the filled transport button. The select stays in the page for `data-test-id="drawing-select"`. The menu a person opens is the styled list. The current drawing is a white fill with black text. The slider is an 8 px capsule: empty side black inside a 1 px `#e8e8e8` stroke, filled side white, thumb white with a 2 px black ring. The built-ins summary is a 44 px row with that same chevron, not the browser’s disclosure marker. The list under it eases open and closed.
+- Focus is a 2 px solid white outline, offset 2 px, on buttons, the select, both sliders, the editor, the reveal control, and the canvas. Use `:focus-visible` so the ring is absent until focus moves. Do not use a glow. Hover of an outlined control turns its stroke and its words white.
 - Set `color-scheme: dark`. Do not add a light theme.
-- The error chip, when it is shown, is `#a7a49e` on `#3a1900` with a 1 px `#e25c4a` border. Keep the extra left inset when the column is hidden, so the Code button does not cover the message.
+- The error chip, when it is shown, is `#e8e8e8` on `#161616` with a 1 px white border. Keep the extra left inset when the column is hidden, so the Code button does not cover the message.
 
 In `src/app.gleam`:
 
-- `path_color` becomes `#ff8300`.
+- `path_color` is `#ffffff`.
 - `init` starts with `code_open: False`.
 - Remove the visible “Control Panel” heading.
 - The reveal button’s text is `Code`. It still calls `ToggleCode`.
@@ -60,15 +60,15 @@ In `src/editor.gleam`, the column title is “Drawing code.” Under it, in the 
 
 In `src/editor_ffi.mjs`:
 
-- Editor background `#240d00`. Text, keywords, numbers, strings, operators, type names, variables, line numbers, and gutter text are `#a7a49e`. Comments are that color in italic. The active line is `#3a1900`. Matching brackets are a `#441e00` background and the code color is left as is. The gutter background matches the editor.
-- The focused editor uses the same 2 px `#f3efe6` outline as the page, in place of the 1 px `#6a6aaa` ring.
+- Editor background `#000000`. Text, keywords, numbers, strings, operators, type names, variables, line numbers, and gutter text are `#e8e8e8`. Comments are `#9a9a9a` in italic. The active line is `#161616`. Matching brackets are a `#242424` background and the code color is left as is. The gutter background matches the editor.
+- The focused editor uses the same 2 px white outline as the page, in place of the 1 px `#6a6aaa` ring.
 - Escape, while the editor is focused, blurs it so Tab can leave. `indentWithTab` stays. The keymap runs only while the editor is focused, so Escape elsewhere is left alone.
 
 Done when, on a fresh load at http://localhost:8000:
 
 - The code column is closed, the word Code is visible and at least 44 px, and choosing it shows the column and the Escape sentence. Choosing the close control hides the column again. `#code-editor` is in the DOM in both states.
-- The page, the closed column’s page, and the square are the same dark ground. The control band is the one lighter band. Play is the heavier button. No control, slider, or keyword is `#ff8300` or `#c792ea`.
-- The turn sentence is in the band. The drawing menu, both sliders, Play, Pause, and Reset are on screen.
+- The page, the closed column’s page, and the square are black. The control band is `#242424`. Pause, while the drawing runs, is white. Keywords stay `#e8e8e8`. An unpainted stroke is white. `Paint` may still choose a color.
+- The turn sentence is in the band. The drawing menu, both sliders, the Play/Pause button, and Reset are on screen.
 - Tab still indents inside the editor. Escape returns focus to the page.
 - `gleam test` passes.
 - Playback still runs in the current 2D loop: speed starts at 1, Pause stops it without moving the slider, Play resumes, Reset returns to the start, and the shape slider does not change the speed.
@@ -89,7 +89,7 @@ Stay in `src/canvas.mjs`. Keep `frame`, `penU`, `setSpeed`, `resetClock`, and th
 
 - At `u = 0`, draw the start cap. A `moveTo` plus `stroke` of a single point does not show one. In the 2D loop, fill a round dot of the path’s thickness at the start point. Between 0 and 1, keep the current prefix, including the partial last segment. At `u = 1`, stroke the whole path with its round caps.
 - Size the bitmap from the CSS size times `min(devicePixelRatio, 2)`. If either side would pass 3840 by 2160, scale that device-pixel size down uniformly so width stays at most 3840 and height at most 2160. Resize when the element’s size or the pixel ratio changes, not on every frame.
-- The 2D clear stays transparent over the canvas CSS background `#240d00`, so the square matches the page before the first stroke.
+- The 2D clear stays transparent over the canvas CSS background `#000000`, so the square matches the page before the first stroke.
 
 Done when the 2D fan still plays, Reset still only moves the clock, and a just-started path shows a dot rather than nothing. The bitmap on a normal window is not larger than the CSS size times 2.
 
@@ -103,7 +103,7 @@ On a new canvas element, call `getContext("webgl2", …)` before any call to `ge
 
 On `webglcontextlost`, prevent the default so the context may return. On `webglcontextrestored`, rebuild the GPU resources and redraw the current clock. Do not reset the clock and do not move the camera.
 
-Clear the WebGL buffer to `#240d00`. Each frame clears and redraws the revealed prefixes. `preserveDrawingBuffer` stays false.
+Clear the WebGL buffer to `#000000`. Each frame clears and redraws the revealed prefixes. `preserveDrawingBuffer` stays false.
 
 ### 4b. The camera
 
@@ -138,7 +138,7 @@ Under `prefers-reduced-motion`, damping is off and the view stops with the point
 
 Done when, with WebGL2 available and no stored library:
 
-- The first paint is one ray and a cap, off axis, on `#240d00`, with no camera move of its own. Over the next second the other lines leave the point. The clock holds when the fan finishes.
+- The first paint is one ray and a cap, off axis, on black, with no camera move of its own. Over the next second the other lines leave the point. The clock holds when the fan finishes.
 - Dragging turns the sheet, the wheel moves in and out and stops at 900 and 6000, and a grazing turn thins the lines without deleting them. Home and double-click return to the opening pose and leave the clock where it is.
 - Reset replays from clock 0 and leaves the pose. The shape slider and an edit replace the drawing and leave both the clock and the pose.
 - Arrow keys pan only while the canvas is focused. Arrow keys in the editor move in the code.
@@ -149,7 +149,7 @@ Done when, with WebGL2 available and no stored library:
 
 Stay on functions of the current paths and the current clock. Do not keep the previous frame, do not run a feedback glow, and do not read wall-clock velocity. Work in linear light: decode the sRGB hexes, add the halo in linear, apply the shoulder, then encode back to sRGB.
 
-The shoulder leaves every sample at or below `#ff8300` unchanged. Only the excess above the lamp is compressed, per channel, by `e / (1 + e)`. The body stays `#ff8300`. Light far above the lamp approaches white. Do not run that operator on the whole sample.
+The shoulder leaves every sample at or below white unchanged. Only the excess above white is compressed, per channel, by `e / (1 + e)`. The unpainted body is `#ffffff`. Excess above white encodes back to white. Do not run that operator on the whole sample.
 
 Paint in this order:
 
@@ -159,9 +159,9 @@ Paint in this order:
 4. The round cap at the moving end is the cap the stroke already has. Do not add a second disc. It is present while `0 ≤ u < 1`. An instant path has no traveling nib.
 5. Extra brightness on the part of a stroke revealed in the last five tenths of a second, falling linearly to zero at the trailing edge of that window. Multiply it by zero once `clock` reaches the drawing’s `endClock`.
 
-The five-tenth window is fixed. The amount of the excess is not. On the opening fan, raise that amount until the moving end is nearer white than the body: higher luminance, lower saturation, not the same encoded amber. At the hold, the end matches the ink. A tip that stays `#ff8300` is not done. Then stop. Write the value that passed, and the test it passed, in a comment beside it.
+The five-tenth window is fixed. The unpainted body is white, so a hot tip stays white rather than picking up a hue.
 
-The iteration count is not fixed. On the opening fan at the opening camera, raise it until the field beside the strokes is lifted off `#240d00`, the glow is wider than the one-radius fringe, and a corner the fan does not reach stays at the clear color. The smallest count that is merely detectable is not done. Then stop, and comment the count the same way. If the page cannot be viewed, leave both values unset and say so. Do not substitute a number from a paper.
+The iteration count is not fixed. On the opening fan at the opening camera, raise it until the field beside the strokes is lifted off black, the glow is wider than the one-radius fringe, and a corner the fan does not reach stays at the clear color. The smallest count that is merely detectable is not done. Then stop, and comment the count the same way. If the page cannot be viewed, leave both values unset and say so. Do not substitute a number from a paper.
 
 Under `prefers-reduced-transparency`, omit the halo and the geometric fringe and keep the solid ribbon. The nib stays, and it does not blink. There is no pulse under `prefers-reduced-motion`.
 
