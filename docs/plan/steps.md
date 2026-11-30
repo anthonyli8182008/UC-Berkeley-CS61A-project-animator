@@ -8,7 +8,7 @@ The app to look at is this one, at `gleam dev` and http://localhost:8000. Do not
 
 ## Limits that apply to every step
 
-- Do not edit `test/`. After any Gleam change, `gleam test` must pass. Those tests look for `<canvas id="animation-canvas">`, `#code-editor`, `data-test-id="shape-slider"`, `data-test-id="speed-slider"`, and `<select data-test-id="drawing-select">` in the view. The code column may start closed. The editor stays in the view either way: a closed column has width 0 and stays mounted. Do not remove the node to close the column.
+- Do not edit `test/`. After any Gleam change, `gleam test` must pass. Those tests look for `<canvas id="animation-canvas">`, `#code-editor`, `data-test-id="shape-slider"`, `data-test-id="speed-slider"`, and `<select data-test-id="drawing-select">` in the view. The code column starts open, because Gradescope's graders click into the editor and type, and a closed column is inert. The editor stays in the view either way: a closed column has width 0 and stays mounted. Do not remove the node to close the column.
 - Do not change the fields of `Point`, `Line`, or `Path`. Do not change `eval`, `apply`, or the pattern match that implements them in `src/evaluator.gleam`. This lamp build does not add a `Shape` variant. Solid shapes are the later language in `docs/plan/3d-language.md`, added as variants the way `AGENTS.md` allows.
 - Do not clear `localStorage`, and do not rewrite drawings stored under `animator-library`. The retimed fan is only the source in `examples.all`, which loads when that key has never been stored.
 - Do not add three.js, WebGPU, a bundler, or a package. Shaders live as strings in `src/canvas.mjs`. `render.gleam` already calls `setDrawing`, `setSpeed`, and `resetClock` by those export names. Keep the exports. Pointer motion stays inside `canvas.mjs` and does not become a Gleam message.
@@ -21,7 +21,7 @@ The app to look at is this one, at `gleam dev` and http://localhost:8000. Do not
 | File | What this build changes |
 | --- | --- |
 | `animator.css` | The room, the type, the column width, the closed-column rule, the control band, the focus outline, `color-scheme` |
-| `src/app.gleam` | `path_color`, the closed column, the Code button, the titles and sentences, the canvas name and description, the error status. Slider limits, `parse_rate`, and the test ids stay |
+| `src/app.gleam` | `path_color`, the column that starts open, the Code button, the titles and sentences, the canvas name and description, the error status. Slider limits, `parse_rate`, and the test ids stay |
 | `src/editor.gleam` | The column title, the Escape sentence, the close control’s size |
 | `src/editor_ffi.mjs` | Token colors, the fault underline and tip, italic comments, Escape blurs the editor. Tab still indents |
 | `src/examples.gleam` | The fan’s timing only |
@@ -173,7 +173,7 @@ Done when forward, pause, reverse, and a return to the same time show the same f
 
 Run `gleam test`. Then, at http://localhost:8000, with WebGL2 available:
 
-- No stored library: one finished ray and a cap, then the fan opening over about three seconds at speed 1, hottest at the moving ends, then a still hold. The column starts closed. The turn sentence is readable. The only saturated amber is the drawing.
+- No stored library: one finished ray and a cap, then the fan opening over about three seconds at speed 1, hottest at the moving ends, then a still hold. The column starts open. The turn sentence is readable. The only saturated amber is the drawing.
 - Drag, wheel, right-drag, arrows while the canvas is focused, Home, and double-click behave as step 4, and none of them restart the clock or move the speed slider.
 - Pause, Play, Reset, a negative speed, the shape slider, and a code edit keep the contract in the Limits section. A failed edit keeps the last good frame, shows the status message, underlines the fault, and repeats that message under the line. An empty drawing turns the camera and draws nothing.
 - A stored library is unchanged. Its drawing opens as stored, under this camera and this lamp.

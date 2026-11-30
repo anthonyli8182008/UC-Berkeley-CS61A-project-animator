@@ -9,8 +9,18 @@
 // it or the panel leaves the view and returns, so reattachEditor moves the editor
 // into the new one.
 //
-// CodeMirror is loaded lazily from a CDN the first time the editor opens, so the
-// pane is blank for a moment on first load (and the editor needs the network).
+// CodeMirror comes from codemirror_vendor.mjs, a pre-built bundle of @codemirror/view,
+// state, commands, language, autocomplete and @lezer/highlight (version 6) kept in
+// this folder, so the editor needs no network. It is loaded when the editor first
+// opens, so the pane is blank for a moment on first load.
+//
+// To rebuild the bundle, in an empty folder run `npm install @codemirror/view
+// @codemirror/state @codemirror/commands @codemirror/language @codemirror/autocomplete
+// @lezer/highlight esbuild`, put these lines in entry.mjs:
+//   export * as view from "@codemirror/view";  (and likewise state, commands,
+//   language, autocomplete, and highlight from "@lezer/highlight")
+// and run `npx esbuild entry.mjs --bundle --minify --format=esm --legal-comments=none
+// --outfile=codemirror_vendor.mjs`.
 
 let cmView = null; // the live EditorView, or null when no editor is mounted
 let cmOnChange = null; // Gleam callback: receives the document text on every edit
@@ -63,15 +73,10 @@ function defineGleam(StreamLanguage) {
 
 function loadCodeMirror() {
   if (cmModulePromise) return cmModulePromise;
-  const V = "6";
-  cmModulePromise = Promise.all([
-    import(`https://esm.sh/@codemirror/view@${V}`),
-    import(`https://esm.sh/@codemirror/state@${V}`),
-    import(`https://esm.sh/@codemirror/commands@${V}`),
-    import(`https://esm.sh/@codemirror/language@${V}`),
-    import(`https://esm.sh/@codemirror/autocomplete@${V}`),
-    import(`https://esm.sh/@lezer/highlight@1`),
-  ]).then(([view, state, commands, language, autocomplete, highlight]) => {
+  // The bundle is a local file, so the editor works offline and when a CDN is
+  // slow or blocked, as it can be in a grader's browser.
+  cmModulePromise = import("./codemirror_vendor.mjs").then((cm) => {
+    const { view, state, commands, language, autocomplete, highlight } = cm;
     const { tags: t } = highlight;
     const ink = "#e8e8e8";
     // Language words, shape names, and literals. Names and operators stay ink.

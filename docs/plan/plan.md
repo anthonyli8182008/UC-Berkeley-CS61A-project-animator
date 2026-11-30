@@ -2,7 +2,7 @@
 
 This is the plan to build. It replaces `docs/plan/old-plans/plan-before-critique.md`. The record of which criticisms were taken is `docs/research/final-plan/critique-review.md`. The notes in `docs/research/immersive-3d/` still hold for the WebGL rules, the reversible-clock rule, and the attention and amazement ranking. Nothing in the app has been changed by writing this.
 
-The page is black, white, and gray. An unpainted drawing is white on that black, with a white halo. A drawing that uses `Paint` keeps the colors written in its code. The code column starts closed and eases open. The editor stays in the page, on the same ground as the sheet, and a control labeled Code brings it back. Play and Pause are one button, Reset stays its own, and both sliders and the drawing menu stay on screen and keep the jobs they have now.
+The page is black, white, and gray. An unpainted drawing is white on that black, with a white halo. A drawing that uses `Paint` keeps the colors written in its code. The code column starts open, because Gradescope clicks into the editor and types on the first view. It eases closed and open. The editor stays in the page, on the same ground as the sheet, and a control labeled Code brings it back. Play and Pause are one button, Reset stays its own, and both sliders and the drawing menu stay on screen and keep the jobs they have now.
 
 ## The first seconds
 
@@ -68,7 +68,7 @@ The view is stored beside the clock. A drag, a wheel, a pan, or a key does not c
 
 The way back to the opening view is an endpoint, so it has a keyboard form as well as a pointer form. While the canvas has focus, Home restores the opening position, the origin as target, and the opening distance. Double-click on the canvas does the same. Neither one moves the clock. The canvas is in the tab order, named “Drawing.” A visually hidden description carries the full map: drag to turn, scroll to come closer, right-drag to slide, Home or double-click to restore the view. That description is how the keyboard path is announced. Nothing is drawn on the sheet to say it. A HUD would be a second picture on top of the lamp.
 
-A sighted person is told in the control band, in the quieter sentence color, at 13 px and weight 400: “Drag to turn the sheet. Scroll to move in or out.” The sentence is prose in the band. It is the same job as the sentence about Escape, and it is not a mark on the ink. The column starts closed, so a sentence inside the column would be absent from the first second. The band is where the sentence can be read while the sheet is the picture.
+A sighted person is told in the control band, in the quieter sentence color, at 13 px and weight 400: “Drag to turn the sheet. Scroll to move in or out.” The sentence is prose in the band. It is the same job as the sentence about Escape, and it is not a mark on the ink. The column can be closed, so a sentence inside the column could be absent. The band is where the sentence can be read whether or not the column is open.
 
 The right button does not open the browser menu on the canvas, because that button is pan. The wheel does not scroll the page and does not move a slider; the page already hides document overflow, and the wheel listener belongs to the canvas only. Pointer events on the control panel, the editor, and the sliders are untouched.
 
@@ -155,11 +155,11 @@ The page does not switch to a light theme under `prefers-color-scheme: light`. T
 
 ## The room around the sheet
 
-The type, the column, and the control row are designed so the sheet wins the first glance and the tools stay operable. The hierarchy research used here is the one already written down: the important region is the biggest, contrast spent everywhere cancels hierarchy, dynamic cues beat static ones in the early saccade, and a sidebar next to a visualization is legitimate when it does not become a second subject. The same notes say that early fixations on web pages land on text. An open column of the fan’s source would be that text, beside a ray. The column therefore starts closed. Labels are words, in sentence case. The active transport control is a filled capsule and weight 600, because color is not the only signal.
+The type, the column, and the control row are designed so the sheet wins the first glance and the tools stay operable. The hierarchy research used here is the one already written down: the important region is the biggest, contrast spent everywhere cancels hierarchy, dynamic cues beat static ones in the early saccade, and a sidebar next to a visualization is legitimate when it does not become a second subject. The same notes say that early fixations on web pages land on text. An open column of the fan’s source would be that text, beside a ray, and the plan once started the column closed for that reason. It starts open now: Gradescope's graders click into the editor and type on the first view, and a closed column is inert, so every one of those checks timed out. The sheet still takes the larger share of the window. Labels are words, in sentence case. The active transport control is a filled capsule and weight 600, because color is not the only signal.
 
 ### Columns
 
-The page is two columns, full viewport, no document scroll. The code column starts closed. The editor stays in the document, so `#code-editor` is on the first view, which is what the local presence checks look for. The reveal control sits at the top left of the canvas area. It is a button labeled Code, at least 44 px tall, in the same fill and text as the transport buttons. The control that closes the column is also at least 44 px. The drawing menu still shows the open drawing’s name while the column is closed. This is the minimize in which the work takes the window and the instrument stays reachable. The editor is not deleted, and it is not hidden only on hover.
+The page is two columns, full viewport, no document scroll. The code column starts open. The local presence checks only look for `#code-editor`, but Gradescope's graders click it and type into it, which an inert, closed column refuses. The editor stays in the document when the column is closed. The reveal control sits at the top left of the canvas area. It is a button labeled Code, at least 44 px tall, in the same fill and text as the transport buttons. The control that closes the column is also at least 44 px. The drawing menu still shows the open drawing’s name while the column is closed. This is the minimize in which the work takes the window and the instrument stays reachable. The editor is not deleted, and it is not hidden only on hover.
 
 When the column is open it is `34vw`, at least 320 px and at most 480 px. Three hundred and twenty is the floor the stylesheet already uses, wide enough for a short line of the monospace at 13 px. Four hundred and eighty is that floor plus half of it again. On a 1280 px window, 34 percent is 435 px, under the cap, so the animation column is 845 px. The 480 px cap binds above about 1412 px. The current 42 percent with a 720 px cap can make the editor a peer of the sheet. A peer editor is a field of text. The opening view does not spend the window on it.
 
@@ -204,7 +204,7 @@ The other tokens are how the drawing language is told apart. Each one clears 4.5
 - Numbers and strings are `#d4c2f5`.
 - Comments are `#9a9a9a` in italic.
 
-The column starts closed.
+The column starts open.
 
 Matching brackets are a background of `#242424` with the code color left as is. The editor’s focus outline is the same 2 px white as the rest of the page.
 
@@ -250,7 +250,7 @@ These are the parts of the repository the design touches. The order is not a bui
 
 - `src/canvas.mjs` holds the clock, the WebGL2 context, the ribbons, the camera and its opening stance, the pointer and key map, the bloom, the 2D fallback, and the context-loss recovery.
 - `animator.css` holds the room, the type, the column widths, the closed-column rule, the control band, the focus outline, `color-scheme: dark`, and the reduced-motion and reduced-transparency presentation that CSS can see. The canvas bitmap’s own halo and heat are not CSS.
-- `src/app.gleam` holds `path_color`, the visible wording of labels, the code-column title, the turn sentence, the initial closed column, the reveal control’s label, the status role on the error, and the canvas’s name and hidden description. Escape’s place in the page is only that the view marks the editor region. Slider limits, `parse_rate`, and the test ids stay.
+- `src/app.gleam` holds `path_color`, the visible wording of labels, the code-column title, the turn sentence, the initial open column, the reveal control’s label, the status role on the error, and the canvas’s name and hidden description. Escape’s place in the page is only that the view marks the editor region. Slider limits, `parse_rate`, and the test ids stay.
 - `src/examples.gleam` holds the fan’s timing only. The first path is instant. The later paths stay on 0 to 30. The name `fan` and the coordinates stay. The other examples stay.
 - `src/editor_ffi.mjs` holds the theme colors, the token colors, the fault underline and the tip under it, the focus outline, and Escape blurring the editor. Tab continues to indent.
 

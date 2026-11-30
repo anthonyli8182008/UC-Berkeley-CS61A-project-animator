@@ -50,6 +50,19 @@ same change that makes it stale, not left for a later pass.
 
 These are the product's own rules. A visual change does not get to break them.
 
+- `index.html` keeps two module scripts: one imports
+  `./build/dev/javascript/animator/app.mjs` and one imports `./app.mjs`, with a flag
+  so only one starts the app. Gradescope compiles `src/` and serves the page with no
+  `app.mjs`, and GitHub Pages serves it with no `build/`. Importing only `./app.mjs`
+  leaves the grader with a page whose editor never appears.
+- The code column starts open. Gradescope clicks into the editor and types on the
+  first view, and a closed column is `inert`, so those clicks time out.
+- `canvas.mjs`'s `setDrawing` takes a `List(RenderPath)` of lines and nothing else.
+  Gradescope watches that call and serializes its argument, and Playwright refuses
+  an object nested a few hundred deep, which a long Gleam list is. Wireframes go
+  through `setSolids`, which `render.set_drawing` calls just before it.
+- Nothing the app loads may come from the network. The grader's browser may not
+  reach a CDN, so CodeMirror is the local bundle `src/codemirror_vendor.mjs`.
 - The page still has `<canvas id="animation-canvas">`, `#code-editor`,
   `data-test-id="shape-slider"`, `data-test-id="speed-slider"`, and
   `<select data-test-id="drawing-select">`.

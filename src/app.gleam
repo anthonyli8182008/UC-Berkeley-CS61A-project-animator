@@ -104,7 +104,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
   #(
     Model(
       source: source,
-      code_open: False,
+      code_open: True,
       output: "",
       shape_slider: shape_min,
       speed: normal_speed,

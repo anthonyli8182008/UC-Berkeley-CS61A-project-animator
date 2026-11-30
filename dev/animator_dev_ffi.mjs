@@ -2,9 +2,10 @@
 // compiles src/ whenever it changes. `gleam dev publish` bundles the app for
 // GitHub Pages. Run by Node, which `gleam dev` starts.
 //
-// index.html imports ./app.mjs. That file is the bundle Pages serves from the
-// repository root. This server rewrites the import to the compiler output so a
-// refresh runs the latest build. The compiler output stays in /build, which is
+// index.html imports both the compiler output, which the grader serves, and
+// ./app.mjs, the bundle Pages serves from the repository root. Whichever file
+// exists starts the app. This server rewrites ./app.mjs to the compiler output so
+// a refresh runs the latest build. The compiler output stays in /build, which is
 // not part of the published site.
 
 import { execFile, execSync } from "node:child_process";

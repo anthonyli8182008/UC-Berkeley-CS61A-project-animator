@@ -139,15 +139,28 @@ const WEBGL_ATTRIBS = {
   failIfMajorPerformanceCaveat: false,
 };
 
-// Replace the drawing being animated. `scene` is the Scene built by
-// render.gleam: lines in `paths`, wireframes in `solids`. Each line's points
-// are packed into a flat Float64Array so the per-frame stroke loop touches
-// only contiguous numbers. A wireframe is packed once, here, as the edges the
-// pen will walk. The clock does not rebuild that list, and it does not move
-// the camera.
-export function setDrawing(scene) {
+// The wireframes of the next drawing, from setSolids. setDrawing takes them
+// and clears this, so a setDrawing called on its own draws lines only.
+let pendingSolids = [];
+
+// Hand over the wireframes (a List(RenderSolid)) for the setDrawing that
+// follows. render.gleam calls this, then setDrawing.
+export function setSolids(solids) {
+  pendingSolids = solids;
+}
+
+// Replace the drawing being animated. `pathList` is the List(RenderPath) of
+// lines built by render.gleam, and the wireframes are the ones setSolids just
+// handed over. It stays a list of lines because graders read the argument.
+// Each line's points are packed into a flat Float64Array so the per-frame
+// stroke loop touches only contiguous numbers. A wireframe is packed once,
+// here, as the edges the pen will walk. The clock does not rebuild that list,
+// and it does not move the camera.
+export function setDrawing(pathList) {
+  const solids = pendingSolids;
+  pendingSolids = [];
   const paths = [];
-  for (const p of scene.paths) {
+  for (const p of pathList) {
     const flat = [];
     for (const q of p.points) flat.push(q.x, q.y);
     paths.push({
@@ -161,7 +174,7 @@ export function setDrawing(scene) {
   }
   const wires = [];
   wireFloats = 0;
-  for (const s of scene.solids) {
+  for (const s of solids) {
     const edges = [];
     appendWireEdges(edges, s);
     wires.push({

@@ -9,9 +9,22 @@
 </head>
 <body>
   <div id="app"></div>
+  <!--
+    The grader serves this page beside the compiled build/ output and has no app.mjs.
+    GitHub Pages serves it beside app.mjs and has no build/. Each script fails where
+    its file is missing, and the flag keeps the app from starting twice.
+  -->
+  <script type="module">
+    import { main } from "./build/dev/javascript/animator/app.mjs";
+    window.animatorStarted = true;
+    main();
+  </script>
   <script type="module">
     import { main } from "./app.mjs";
-    main();
+    if (!window.animatorStarted) {
+      window.animatorStarted = true;
+      main();
+    }
   </script>
 </body>
 </html>
